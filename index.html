@@ -1,0 +1,2309 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GeoQuest TH — แผนที่ภูมิศาสตร์ไทย 77 จังหวัด แผนที่โลก & ทายภาพ Google Maps</title>
+
+  <!-- Google Fonts: Prompt & Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            atlas: {
+              cream: '#FAF6EE',
+              paper: '#FDFBF7',
+              sand: '#EFE7D6',
+              border: '#DFD4BC',
+              navy: '#13294B',
+              navyLight: '#1E3F72',
+              teal: '#0F766E',
+              tealLight: '#14B8A6',
+              gold: '#C59B27',
+              coral: '#C84B31',
+            }
+          },
+          fontFamily: {
+            heading: ['Prompt', 'sans-serif'],
+            body: ['Sarabun', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: 'Sarabun', sans-serif;
+      background-color: #FAF6EE;
+      color: #1E293B;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    main {
+      flex: 1 1 0%;
+      min-height: 0;
+      position: relative;
+    }
+
+    h1, h2, h3, h4, button, .font-heading {
+      font-family: 'Prompt', sans-serif;
+    }
+
+    /* พื้นที่แผนที่เต็มจอ */
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background-color: #D8E6E8;
+    }
+
+    /* ป้ายชื่อจังหวัด/ประเทศบนแผนที่ */
+    .atlas-tooltip {
+      background: rgba(19, 41, 75, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #FAF6EE;
+      font-family: 'Prompt', sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      white-space: nowrap;
+    }
+    .atlas-tooltip::before {
+      display: none;
+    }
+
+    /* ปรับแต่ง Leaflet Control ให้อยู่ล่างขวาไม่บัง HUD */
+    .leaflet-control-zoom {
+      border: none !important;
+      box-shadow: 0 4px 12px rgba(19, 41, 75, 0.15) !important;
+      border-radius: 12px !important;
+      overflow: hidden;
+    }
+    .leaflet-control-zoom a {
+      background-color: #FDFBF7 !important;
+      color: #13294B !important;
+      font-family: 'Prompt', sans-serif !important;
+      font-weight: 600 !important;
+      width: 34px !important;
+      height: 34px !important;
+      line-height: 34px !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background-color: #EFE7D6 !important;
+    }
+
+    /* ซ่อน Scrollbar */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- ==================== แถบนำทางด้านบน (Header) ==================== -->
+  <header class="bg-atlas-navy text-atlas-paper shadow-md z-30 border-b-2 border-atlas-gold shrink-0">
+    <div class="px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+      <!-- โลโก้และชื่อเว็บ -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-atlas-tealLight to-atlas-teal flex items-center justify-center shadow text-white shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold tracking-wide leading-tight truncate">GeoQuest TH</h1>
+          <p class="text-[11px] text-atlas-sand/80 hidden lg:block leading-tight">แผนที่ภูมิศาสตร์ไทย 77 จังหวัด โลก & ภาพดาวเทียม</p>
+        </div>
+      </div>
+
+      <!-- ปุ่มสลับ 3 โหมดหลัก: สำรวจ / เกมแผนที่ / ทายภาพ Google Maps ไทย -->
+      <div class="flex items-center bg-atlas-navyLight/80 p-1 rounded-xl border border-white/10 overflow-x-auto no-scrollbar max-w-full">
+        <button id="nav-explore" onclick="switchMainView('explore')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap">
+          <span>🧭</span><span>โหมดสำรวจ</span>
+        </button>
+        <button id="nav-quiz" onclick="switchMainView('quiz')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap">
+          <span>🎮</span><span>เกมทายแผนที่</span>
+        </button>
+        <button id="nav-satellite" onclick="switchMainView('satellite')" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap">
+          <span>🛰️</span><span>ทายภาพ Google Maps ไทย</span>
+          <span class="px-1.5 py-0.2 rounded-md bg-atlas-coral text-white text-[10px] font-bold leading-tight">ใหม่!</span>
+        </button>
+      </div>
+
+      <!-- ตัวสลับขอบเขต (ไทย/โลก) + ปุ่มสถิติและเสียง -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div id="scope-switcher" class="flex items-center bg-atlas-navyLight/80 p-1 rounded-xl border border-white/10">
+          <button id="btn-scope-th" onclick="switchScope('thailand')" class="px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1">
+            <span>🇹🇭</span><span class="hidden sm:inline">ไทย</span>
+          </button>
+          <button id="btn-scope-world" onclick="switchScope('world')" class="px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1">
+            <span>🌍</span><span class="hidden sm:inline">โลก</span>
+          </button>
+        </div>
+        <button onclick="openStatsModal()" title="สถิติคะแนนสูงสุด" class="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-atlas-navyLight hover:bg-white/15 text-atlas-paper text-xs font-medium transition-colors flex items-center gap-1.5">
+          <span>🏆</span><span class="hidden xl:inline">สถิติ</span>
+        </button>
+        <button id="btn-sound" onclick="toggleSound()" title="เปิด/ปิดเสียง" class="p-2 rounded-xl bg-atlas-navyLight hover:bg-white/15 text-atlas-paper transition-colors text-sm">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== พื้นที่หลัก: แผนที่และแผงควบคุมลอย ==================== -->
+  <main class="relative flex-1 w-full overflow-hidden">
+    <!-- แผนที่ Leaflet -->
+    <div id="map"></div>
+
+    <!-- 1. แผงควบคุมโหมดสำรวจ (Explore Bar - ซ้ายบน) -->
+    <div id="explore-panel" class="absolute top-3 left-3 right-3 sm:right-auto sm:w-80 z-20 pointer-events-none flex flex-col gap-2">
+      <div class="pointer-events-auto bg-atlas-paper/95 backdrop-blur-md rounded-2xl shadow-lg border border-atlas-border p-3">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-heading font-semibold text-atlas-teal flex items-center gap-1">
+            <span>🧭</span> โหมดสำรวจเรียนรู้
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-toggle-labels" onclick="toggleLabels()" class="px-2 py-1 rounded-lg text-[11px] font-heading font-medium border border-atlas-border bg-white hover:bg-atlas-sand text-atlas-navy transition-colors">
+              🏷️ ป้ายชื่อ: ปิด
+            </button>
+            <button id="btn-toggle-rivers" onclick="toggleRiversLayer()" class="px-2 py-1 rounded-lg text-[11px] font-heading font-medium border border-atlas-teal/40 bg-atlas-teal/10 text-atlas-teal transition-colors">
+              〰️ แม่น้ำ: เปิด
+            </button>
+          </div>
+        </div>
+
+        <!-- ช่องค้นหา -->
+        <div class="relative mb-2">
+          <input id="explore-search" type="text" oninput="handleExploreSearch()" placeholder="ค้นหาจังหวัด ประเทศ เมืองหลวง..." class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-atlas-border bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-atlas-teal" />
+          <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </div>
+
+        <!-- ผลลัพธ์การค้นหาแบบย่อ -->
+        <div id="search-results" class="hidden max-h-40 overflow-y-auto mb-2 rounded-xl border border-atlas-border bg-white divide-y divide-atlas-sand text-xs"></div>
+
+        <!-- ตัวกรองภูมิภาค / ทวีป -->
+        <div id="explore-filters" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+    </div>
+
+    <!-- 2. แผงโจทย์เกม (Quiz HUD - กลางบน) -->
+    <div id="quiz-hud" class="hidden absolute top-3 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-xl z-20 pointer-events-none">
+      <div class="pointer-events-auto bg-atlas-paper/95 backdrop-blur-md rounded-2xl shadow-xl border-2 border-atlas-navy/20 p-3 sm:p-4 animate-pop">
+        <!-- แถวบน: ชื่อโหมด, ข้อที่, คะแนน, เวลา, คอมโบ -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-heading mb-2 pb-2 border-b border-atlas-border">
+          <div class="flex items-center gap-2">
+            <span id="hud-mode-badge" class="px-2 py-0.5 rounded-md bg-atlas-navy text-atlas-paper font-medium">ทายจังหวัด</span>
+            <span id="hud-progress" class="font-bold text-atlas-navy">ข้อ 1 / 10</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-atlas-teal font-bold" id="hud-score">คะแนน: 0</span>
+            <span class="text-amber-600 font-bold" id="hud-streak">🔥 0</span>
+            <span class="text-slate-600 font-medium" id="hud-timer">⏱️ 00:00</span>
+            <button onclick="exitQuizToExplore()" title="ออกจากเกม" class="px-2 py-0.5 rounded-md bg-slate-200 hover:bg-atlas-coral hover:text-white text-slate-700 transition-colors">✕</button>
+          </div>
+        </div>
+
+        <!-- โจทย์คำถาม -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p id="hud-prompt-sub" class="text-xs text-slate-500 font-heading">คลิกตำแหน่งบนแผนที่:</p>
+            <h2 id="hud-prompt-main" class="text-lg sm:text-xl font-bold text-atlas-navy leading-snug">จังหวัดเชียงใหม่</h2>
+          </div>
+          <div class="flex items-center gap-2 self-end sm:self-center">
+            <button id="btn-hint" onclick="useHint()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-heading font-semibold transition-colors flex items-center gap-1">
+              <span>💡</span><span>คำใบ้</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ข้อความคำใบ้ -->
+        <div id="hud-hint-box" class="hidden mt-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-body"></div>
+
+        <!-- ปุ่มตัวเลือกภูมิภาค / ทวีป (แสดงเฉพาะโหมดทายภูมิภาค/ทวีป) -->
+        <div id="hud-choice-buttons" class="hidden mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+
+        <!-- ข้อความเฉลยหลังตอบ (Feedback) -->
+        <div id="hud-feedback" class="hidden mt-2.5 p-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-2 animate-pop">
+          <div id="hud-feedback-text" class="leading-snug"></div>
+          <button id="btn-next-q" onclick="nextQuestion()" class="px-3.5 py-1.5 rounded-xl bg-atlas-navy hover:bg-atlas-navyLight text-white font-heading font-semibold text-xs shrink-0 transition-colors">
+            ข้อถัดไป →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. การ์ดข้อมูลความรู้ (Info Card - ล่างซ้าย) -->
+    <div id="info-card" class="hidden absolute bottom-4 left-3 right-3 sm:right-auto sm:w-80 z-20 bg-atlas-paper/95 backdrop-blur-md rounded-2xl shadow-xl border border-atlas-border p-4 animate-pop">
+      <div class="flex items-start justify-between gap-2 mb-2">
+        <div>
+          <span id="info-badge" class="inline-block px-2 py-0.5 rounded-full text-[11px] font-heading font-semibold bg-atlas-teal/15 text-atlas-teal mb-1">ภาคเหนือ</span>
+          <h3 id="info-title" class="text-lg font-bold text-atlas-navy leading-tight">เชียงใหม่</h3>
+          <p id="info-subtitle" class="text-xs text-slate-500 font-heading">Chiang Mai</p>
+        </div>
+        <button onclick="closeInfoCard()" class="p-1 rounded-lg hover:bg-atlas-sand text-slate-500">✕</button>
+      </div>
+      <p id="info-fact" class="text-sm text-slate-700 leading-relaxed bg-white p-2.5 rounded-xl border border-atlas-sand"></p>
+    </div>
+
+    <!-- 4. ปุ่มเครื่องมือแผนที่ลอย (ล่างขวา เหนือ Zoom) -->
+    <div class="absolute bottom-24 right-3 z-20 flex flex-col gap-2">
+      <!-- สลับธีมแผนที่ -->
+      <button id="btn-basemap" onclick="cycleBasemap()" title="สลับสไตล์แผนที่" class="w-9 h-9 rounded-xl bg-atlas-paper hover:bg-atlas-sand text-atlas-navy shadow-md border border-atlas-border flex items-center justify-center text-base transition-colors">
+        🗺️
+      </button>
+      <!-- รีเซ็ตมุมมอง -->
+      <button onclick="resetMapView()" title="รีเซ็ตมุมมองแผนที่" class="w-9 h-9 rounded-xl bg-atlas-paper hover:bg-atlas-sand text-atlas-navy shadow-md border border-atlas-border flex items-center justify-center text-base transition-colors">
+        🎯
+      </button>
+    </div>
+
+    <!-- ==================== โหมดที่ 3: เกมทายภาพดาวเทียม Google Maps ประเทศไทย ==================== -->
+    <section id="satellite-view" class="hidden absolute inset-0 z-30 bg-atlas-cream flex flex-col overflow-hidden">
+
+      <!-- 3.1 หน้าล็อบบี้เลือกระดับความยาก -->
+      <div id="sat-lobby" class="flex-1 overflow-y-auto p-4 sm:p-8 flex items-center justify-center">
+        <div class="w-full max-w-3xl bg-atlas-paper rounded-3xl shadow-xl border border-atlas-border overflow-hidden animate-pop">
+          <div class="bg-gradient-to-r from-atlas-navy via-atlas-navyLight to-atlas-teal text-white p-6 sm:p-8">
+            <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-atlas-gold text-xs font-heading font-semibold mb-2">🛰️ GeoGuess Thailand • 24 สถานที่จริงทั่วไทย</span>
+            <h2 class="text-2xl sm:text-3xl font-bold">เกมทายสถานที่จากภาพดาวเทียม Google Maps</h2>
+            <p class="text-sm text-atlas-sand/90 mt-1.5">สังเกตภูมิประเทศ ผังเมือง แม่น้ำ เขื่อน และชายฝั่งจากภาพถ่ายดาวเทียมจริงแบบไร้ป้ายชื่อ เพื่อทายว่าที่นี่คือที่ไหนในประเทศไทย!</p>
+          </div>
+
+          <div class="p-5 sm:p-8 space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- ระดับประถม / มือใหม่ -->
+              <div class="bg-white rounded-2xl border-2 border-atlas-teal/30 hover:border-atlas-teal p-5 shadow-sm flex flex-col justify-between transition-all">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-heading font-bold">ระดับประถม / มือใหม่</span>
+                    <span class="text-2xl">🎯</span>
+                  </div>
+                  <h3 class="text-lg font-bold text-atlas-navy">โหมด 4 ตัวเลือก</h3>
+                  <p class="text-xs sm:text-sm text-slate-600 mt-1">ดูภาพดาวเทียม Google Maps แล้วเลือกชื่อสถานที่และจังหวัดที่ถูกต้องจาก 4 ตัวเลือก (5 ข้อ • ข้อละ 100 คะแนน + โบนัสไม่ใช้คำใบ้)</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-atlas-sand flex items-center justify-between">
+                  <span id="sat-best-choice" class="text-xs font-heading text-slate-500">สถิติสูงสุด: 0 คะแนน</span>
+                  <button onclick="startSatelliteGame('choice')" class="px-4 py-2 rounded-xl bg-atlas-teal hover:bg-teal-800 text-white font-heading font-semibold text-xs sm:text-sm shadow transition-colors">
+                    เริ่มเล่น →
+                  </button>
+                </div>
+              </div>
+
+              <!-- ระดับมัธยม / เซียนภูมิศาสตร์ -->
+              <div class="bg-white rounded-2xl border-2 border-atlas-gold/50 hover:border-atlas-gold p-5 shadow-sm flex flex-col justify-between transition-all">
+                <div>
+                  <div class="flex items-center justify-between mb-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 text-xs font-heading font-bold">ระดับมัธยม / เซียนภูมิศาสตร์</span>
+                    <span class="text-2xl">📍</span>
+                  </div>
+                  <h3 class="text-lg font-bold text-atlas-navy">โหมดปักหมุดแผนที่ (GeoGuessr)</h3>
+                  <p class="text-xs sm:text-sm text-slate-600 mt-1">ปักหมุดทายพิกัดบนแผนที่ประเทศไทย คำนวณระยะห่างจริงด้วยสูตร Haversine ยิ่งใกล้ยิ่งได้คะแนนสูง (5 ข้อ • เต็ม 5,000 คะแนน)</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-atlas-sand flex items-center justify-between">
+                  <span id="sat-best-pin" class="text-xs font-heading text-slate-500">สถิติสูงสุด: 0 คะแนน</span>
+                  <button onclick="startSatelliteGame('pin')" class="px-4 py-2 rounded-xl bg-atlas-navy hover:bg-atlas-navyLight text-white font-heading font-semibold text-xs sm:text-sm shadow transition-colors">
+                    เริ่มเล่น →
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-atlas-sand/50 rounded-xl p-3.5 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+              <span>💡 <strong>เคล็ดลับ:</strong> คุณสามารถเลื่อนดูพื้นที่รอบๆ และซูมเข้า-ออกได้ในระยะจำกัด มีคำใบ้ 2 ระดับ และลิงก์เปิดดู Google Street View หลังเฉลยทุกข้อ</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3.2 หน้าจอเล่นเกมทายภาพดาวเทียม -->
+      <div id="sat-game" class="hidden flex-1 flex flex-col overflow-hidden">
+        <!-- แถบ HUD ด้านบนของเกมดาวเทียม -->
+        <div class="bg-atlas-paper border-b border-atlas-border px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20 shadow-sm">
+          <div class="flex items-center gap-2">
+            <span id="sat-mode-badge" class="px-2.5 py-1 rounded-lg bg-atlas-navy text-white text-xs font-heading font-semibold">4 ตัวเลือก</span>
+            <span id="sat-round-text" class="text-xs sm:text-sm font-heading font-bold text-atlas-navy">รอบ 1 / 5</span>
+            <span id="sat-score-text" class="px-2.5 py-0.5 rounded-lg bg-atlas-teal/15 text-atlas-teal text-xs sm:text-sm font-heading font-bold">คะแนน: 0</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 sm:gap-2 text-xs font-heading">
+            <span id="sat-coords-mask" class="hidden md:inline-block px-2.5 py-1 rounded-lg bg-atlas-sand text-slate-700 font-mono text-[11px]">??.????°N, ???.????°E • Z14</span>
+            <button onclick="resetSatCamera()" title="รีเซ็ตมุมกล้องกลับจุดศูนย์กลาง" class="px-2.5 py-1 rounded-lg bg-white hover:bg-atlas-sand border border-atlas-border text-atlas-navy font-medium transition-colors">
+              🎯 รีเซ็ตมุมกล้อง
+            </button>
+            <button id="btn-sat-provider" onclick="toggleSatProvider()" title="สลับแหล่งภาพดาวเทียม" class="px-2.5 py-1 rounded-lg bg-white hover:bg-atlas-sand border border-atlas-border text-atlas-navy font-medium transition-colors">
+              🛰️ Google
+            </button>
+            <button onclick="backToSatLobby()" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-atlas-coral hover:text-white text-slate-700 transition-colors">✕ ออก</button>
+          </div>
+        </div>
+
+        <!-- พื้นที่แผนที่ดาวเทียม + แผงตอบคำถาม (Split Screen) -->
+        <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+          <!-- ซ้าย/บน: แผนที่ภาพดาวเทียม Google Maps -->
+          <div class="relative flex-1 min-h-[45%] lg:min-h-0 bg-slate-900">
+            <div id="sat-map" class="w-full h-full"></div>
+
+            <!-- ปุ่มขอคำใบ้ลอยมุมซ้ายบน -->
+            <div class="absolute top-3 left-3 z-[400] flex flex-col gap-2 max-w-xs sm:max-w-sm">
+              <button id="btn-sat-hint" onclick="useSatHint()" class="self-start px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-atlas-navy font-heading font-bold text-xs shadow-lg transition-all flex items-center gap-1.5">
+                <span>💡</span><span id="btn-sat-hint-text">ขอคำใบ้ (ขั้นที่ 1/2)</span>
+              </button>
+              <div id="sat-hint-display" class="hidden bg-atlas-navy/90 backdrop-blur-md text-atlas-paper p-3 rounded-xl border border-atlas-gold/50 text-xs leading-relaxed shadow-xl space-y-1"></div>
+            </div>
+
+            <!-- ปุ่มสลับขยายแผนที่ปักหมุดบนมือถือ (เฉพาะโหมดปักหมุด) -->
+            <button id="btn-mobile-guess-toggle" onclick="toggleMobileGuessPanel()" class="hidden lg:hidden absolute bottom-4 right-4 z-[400] px-4 py-2.5 rounded-2xl bg-atlas-navy text-white font-heading font-bold text-xs shadow-xl border-2 border-atlas-gold">
+              📍 เปิดแผนที่ปักหมุด
+            </button>
+          </div>
+
+          <!-- ขวา/ล่าง: แผงตอบคำถาม (4 ตัวเลือก หรือ แผนที่ปักหมุดไทย) -->
+          <div id="sat-answer-sidebar" class="w-full lg:w-[420px] xl:w-[460px] bg-atlas-paper border-t lg:border-t-0 lg:border-l border-atlas-border flex flex-col shrink-0 z-10 max-h-[55%] lg:max-h-none overflow-y-auto">
+
+            <!-- แผง 4 ตัวเลือก (โหมดประถม) -->
+            <div id="sat-choice-panel" class="hidden p-4 sm:p-5 flex flex-col gap-3">
+              <div>
+                <p class="text-xs font-heading text-atlas-teal font-semibold">สังเกตภาพดาวเทียมด้านข้าง</p>
+                <h3 class="text-base sm:text-lg font-bold text-atlas-navy">สถานที่นี้คือที่ใดในประเทศไทย?</h3>
+              </div>
+              <div id="sat-choice-list" class="grid grid-cols-1 gap-2.5"></div>
+            </div>
+
+            <!-- แผงแผนที่ปักหมุดประเทศไทย (โหมดมัธยม GeoGuessr) -->
+            <div id="sat-pin-panel" class="hidden flex-1 flex flex-col min-h-[260px] lg:min-h-0">
+              <div class="px-4 py-2.5 bg-white border-b border-atlas-border flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-atlas-navy">📍 ปักหมุดทายตำแหน่งบนแผนที่ไทย</h3>
+                  <p id="sat-pin-status" class="text-[11px] text-slate-500">คลิกบนแผนที่ประเทศไทยเพื่อวางหมุด</p>
+                </div>
+                <button id="btn-confirm-pin" onclick="submitSatPin()" disabled class="px-4 py-2 rounded-xl bg-atlas-teal hover:bg-teal-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-heading font-bold text-xs shadow transition-colors">
+                  ยืนยันพิกัด
+                </button>
+              </div>
+              <div id="sat-guess-map" class="flex-1 w-full min-h-[220px]"></div>
+            </div>
+
+            <!-- แผงเฉลยหลังตอบ (แสดงแทน/ด้านล่างเมื่อตอบแล้ว) -->
+            <div id="sat-result-card" class="hidden p-4 sm:p-5 bg-white border-t-2 border-atlas-gold space-y-3 animate-pop">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span id="sat-res-badge" class="inline-block px-2.5 py-0.5 rounded-full text-xs font-heading font-bold mb-1">ถูกต้อง!</span>
+                  <h4 id="sat-res-name" class="text-lg font-bold text-atlas-navy leading-snug">ชื่อสถานที่</h4>
+                  <p id="sat-res-loc" class="text-xs text-slate-500 font-heading">จังหวัด • ภาค</p>
+                </div>
+                <div class="text-right shrink-0">
+                  <span id="sat-res-pts" class="text-lg font-heading font-bold text-atlas-teal">+100</span>
+                  <p id="sat-res-dist" class="text-[11px] text-slate-500 font-heading"></p>
+                </div>
+              </div>
+
+              <p id="sat-res-fact" class="text-xs sm:text-sm text-slate-700 bg-atlas-cream p-3 rounded-xl border border-atlas-sand leading-relaxed"></p>
+
+              <div class="flex flex-wrap gap-2">
+                <a id="sat-link-gmaps" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 text-center px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-heading font-semibold text-xs transition-colors">
+                  🌍 เปิดดูบน Google Maps
+                </a>
+                <a id="sat-link-streetview" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 text-center px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-heading font-semibold text-xs transition-colors">
+                  🚶 เปิด Street View 360°
+                </a>
+              </div>
+
+              <button id="btn-sat-next" onclick="nextSatRound()" class="w-full py-2.5 rounded-xl bg-atlas-navy hover:bg-atlas-navyLight text-white font-heading font-bold text-sm shadow transition-colors">
+                รอบถัดไป →
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3.3 หน้าสรุปผลหลังจบ 5 รอบ พร้อมแผนที่รวมหมุดทั้ง 5 ข้อ -->
+      <div id="sat-summary" class="hidden flex-1 overflow-y-auto p-4 sm:p-6 flex items-center justify-center">
+        <div class="w-full max-w-4xl bg-atlas-paper rounded-3xl shadow-xl border border-atlas-border overflow-hidden animate-pop">
+          <div class="bg-atlas-navy text-white p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 border-b-4 border-atlas-gold">
+            <div>
+              <span id="sat-sum-mode" class="text-xs font-heading text-atlas-gold">เกมทายภาพดาวเทียม Google Maps ไทย</span>
+              <h2 class="text-2xl sm:text-3xl font-bold mt-0.5">สรุปผลการสำรวจ 5 สถานที่</h2>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-atlas-sand/80 font-heading">คะแนนรวมที่ได้</p>
+              <p id="sat-sum-score" class="text-3xl font-heading font-bold text-atlas-gold">0</p>
+              <span id="sat-sum-record" class="hidden inline-block mt-1 px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[11px] font-heading font-bold">🎉 สถิติสูงสุดใหม่!</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2">
+            <!-- แผนที่รวมหมุด 5 สถานที่ -->
+            <div class="h-64 lg:h-96 bg-slate-200 relative">
+              <div id="sat-summary-map" class="w-full h-full"></div>
+            </div>
+            <!-- รายการทั้ง 5 ข้อ -->
+            <div class="p-5 flex flex-col justify-between gap-4">
+              <div id="sat-sum-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+              <div class="flex gap-2.5 pt-2 border-t border-atlas-border">
+                <button onclick="replaySatelliteGame()" class="flex-1 py-2.5 rounded-xl bg-atlas-teal hover:bg-teal-800 text-white font-heading font-bold text-sm shadow">🔄 เล่นอีกรอบ</button>
+                <button onclick="backToSatLobby()" class="flex-1 py-2.5 rounded-xl bg-atlas-sand hover:bg-atlas-border text-atlas-navy font-heading font-bold text-sm">เปลี่ยนระดับ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== Modal เลือกโหมดเกม ==================== -->
+  <div id="mode-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-atlas-navy/65 backdrop-blur-sm p-4">
+    <div class="bg-atlas-paper w-full max-w-lg rounded-2xl shadow-2xl border border-atlas-border overflow-hidden animate-pop max-h-[90vh] flex flex-col">
+      <div class="bg-atlas-navy text-atlas-paper px-5 py-4 flex items-center justify-between border-b-2 border-atlas-gold">
+        <div>
+          <h3 class="text-lg font-bold flex items-center gap-2"><span>🎮</span> เลือกโหมดการเรียนรู้และเกม</h3>
+          <p id="mode-modal-scope-text" class="text-xs text-atlas-sand/80">ขอบเขตปัจจุบัน: ประเทศไทย</p>
+        </div>
+        <button onclick="closeModeModal()" class="p-1.5 rounded-lg bg-white/10 hover:bg-atlas-coral text-white">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- ปุ่มกลับโหมดสำรวจ -->
+        <button onclick="startExploreMode()" class="w-full p-3.5 rounded-xl bg-white hover:bg-atlas-sand/60 border-2 border-atlas-teal/40 flex items-center gap-3 text-left transition-all">
+          <div class="w-10 h-10 rounded-xl bg-atlas-teal/15 text-atlas-teal flex items-center justify-center text-xl shrink-0">🧭</div>
+          <div>
+            <h4 class="font-heading font-bold text-atlas-navy text-sm">โหมดสำรวจเรียนรู้ (Explore Mode)</h4>
+            <p class="text-xs text-slate-600">คลิกดูข้อมูลจังหวัด ประเทศ เมืองหลวง และแม่น้ำ พร้อมป้ายชื่อและค้นหา</p>
+          </div>
+        </button>
+
+        <!-- ตัวเลือกโหมดเกม (สร้างตามขอบเขต ไทย/โลก) -->
+        <div>
+          <h4 class="text-xs font-heading font-semibold text-slate-500 uppercase tracking-wider mb-2">โหมดเกมทายตำแหน่ง (Quiz Modes)</h4>
+          <div id="quiz-mode-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- ตั้งค่าเกม: ตัวกรองและจำนวนข้อ -->
+        <div id="quiz-settings-box" class="bg-white rounded-xl border border-atlas-border p-3.5 space-y-3">
+          <div id="quiz-filter-wrap">
+            <label class="block text-xs font-heading font-semibold text-atlas-navy mb-1">กรองภูมิภาค / ทวีป:</label>
+            <select id="quiz-filter-select" class="w-full px-3 py-2 rounded-xl border border-atlas-border bg-atlas-paper text-sm font-body focus:outline-none focus:ring-2 focus:ring-atlas-teal"></select>
+          </div>
+          <div id="quiz-count-wrap">
+            <label class="block text-xs font-heading font-semibold text-atlas-navy mb-1">จำนวนข้อคำถาม:</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="selectQuizCount(10)" id="qcount-10" class="py-1.5 rounded-lg text-xs font-heading font-semibold border">10 ข้อ</button>
+              <button type="button" onclick="selectQuizCount(20)" id="qcount-20" class="py-1.5 rounded-lg text-xs font-heading font-semibold border">20 ข้อ</button>
+              <button type="button" onclick="selectQuizCount(999)" id="qcount-999" class="py-1.5 rounded-lg text-xs font-heading font-semibold border">ทั้งหมด</button>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="launchSelectedQuiz()" class="w-full py-3 rounded-xl bg-gradient-to-r from-atlas-teal to-teal-700 hover:from-teal-700 hover:to-atlas-teal text-white font-heading font-bold text-sm shadow-lg transition-all">
+          🚀 เริ่มเล่นเกมทันที
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal สรุปผลเกม (Game Over) ==================== -->
+  <div id="result-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-atlas-navy/70 backdrop-blur-sm p-4">
+    <div class="bg-atlas-paper w-full max-w-md rounded-2xl shadow-2xl border border-atlas-border p-6 text-center animate-pop">
+      <div id="res-icon" class="w-20 h-20 mx-auto rounded-full bg-amber-100 border-4 border-atlas-gold flex items-center justify-center text-4xl mb-3 shadow">🏆</div>
+      <span id="res-rank-badge" class="inline-block px-3 py-0.5 rounded-full text-xs font-heading font-semibold bg-atlas-navy text-atlas-gold mb-1">นักทำแผนที่</span>
+      <h3 class="text-2xl font-bold text-atlas-navy">จบการทดสอบ!</h3>
+      <p id="res-mode-name" class="text-xs text-slate-500 font-heading mb-4">ทายตำแหน่งจังหวัด</p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-5">
+        <div class="bg-white p-3 rounded-xl border border-atlas-border">
+          <p class="text-[11px] text-slate-500 font-heading">คะแนนรวม</p>
+          <p id="res-score" class="text-xl font-bold text-atlas-teal">0</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-atlas-border">
+          <p class="text-[11px] text-slate-500 font-heading">ความแม่นยำ</p>
+          <p id="res-accuracy" class="text-xl font-bold text-atlas-navy">0%</p>
+        </div>
+        <div class="bg-white p-3 rounded-xl border border-atlas-border">
+          <p class="text-[11px] text-slate-500 font-heading">คอมโบสูงสุด</p>
+          <p id="res-streak" class="text-xl font-bold text-amber-600">0</p>
+        </div>
+      </div>
+
+      <p id="res-new-record" class="hidden text-xs font-heading font-bold text-emerald-700 bg-emerald-100 py-1.5 px-3 rounded-lg mb-4">🎉 ทำลายสถิติคะแนนสูงสุดใหม่!</p>
+
+      <div class="flex gap-2.5">
+        <button onclick="closeResultModal(); launchSelectedQuiz();" class="flex-1 py-2.5 rounded-xl bg-atlas-navy hover:bg-atlas-navyLight text-white font-heading font-semibold text-sm">🔄 เล่นอีกครั้ง</button>
+        <button onclick="closeResultModal(); startExploreMode();" class="flex-1 py-2.5 rounded-xl bg-atlas-sand hover:bg-atlas-border text-atlas-navy font-heading font-semibold text-sm">🧭 กลับหน้าสำรวจ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal สถิติคะแนนสูงสุด (Statistics) ==================== -->
+  <div id="stats-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-atlas-navy/70 backdrop-blur-sm p-4">
+    <div class="bg-atlas-paper w-full max-w-2xl max-h-[88vh] rounded-2xl shadow-2xl border border-atlas-border flex flex-col overflow-hidden animate-pop">
+      <div class="bg-atlas-navy text-atlas-paper px-5 py-4 flex items-center justify-between border-b-2 border-atlas-gold">
+        <div>
+          <h3 class="text-lg font-bold flex items-center gap-2"><span>🏆</span> สถิติคะแนนสูงสุด & ระดับนักสำรวจ</h3>
+          <p class="text-xs text-atlas-sand/80">บันทึกความก้าวหน้าอัตโนมัติในเบราว์เซอร์</p>
+        </div>
+        <button onclick="closeStatsModal()" class="p-1.5 rounded-lg bg-white/10 hover:bg-atlas-coral text-white">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- การ์ดระดับนักสำรวจ -->
+        <div class="bg-gradient-to-r from-atlas-navy to-atlas-navyLight text-atlas-paper rounded-2xl p-4 flex items-center justify-between gap-4 shadow">
+          <div class="flex items-center gap-3.5">
+            <div id="stat-rank-icon" class="w-14 h-14 rounded-2xl bg-white/10 border border-atlas-gold/50 flex items-center justify-center text-3xl">🧭</div>
+            <div>
+              <p class="text-xs text-atlas-gold font-heading">ระดับนักสำรวจภูมิศาสตร์</p>
+              <h4 id="stat-rank-title" class="text-xl font-bold">นักเดินทางฝึกหัด</h4>
+              <p id="stat-total-summary" class="text-xs text-atlas-sand/80 mt-0.5">เล่นทั้งหมด 0 ครั้ง • คะแนนสะสมรวม 0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ตารางสถิติแยกตามโหมด -->
+        <div id="stats-modes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-white border-t border-atlas-border flex items-center justify-between">
+        <button onclick="openResetConfirm()" class="px-3.5 py-2 rounded-xl text-xs font-heading font-semibold text-atlas-coral hover:bg-red-50 border border-red-200 transition-colors">
+          🗑️ รีเซ็ตสถิติทั้งหมด
+        </button>
+        <button onclick="closeStatsModal()" class="px-5 py-2 rounded-xl bg-atlas-navy text-white text-xs font-heading font-semibold">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Modal ยืนยันรีเซ็ตสถิติ ==================== -->
+  <div id="reset-confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-atlas-navy/75 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-atlas-border p-5 animate-pop">
+      <h4 class="text-lg font-bold text-atlas-navy mb-2">⚠️ ยืนยันการรีเซ็ตสถิติ?</h4>
+      <p class="text-sm text-slate-600 mb-5">คะแนนสูงสุด ความแม่นยำ และคอมโบของทุกโหมดจะถูกล้างออกทั้งหมดและไม่สามารถกู้คืนได้</p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeResetConfirm()" class="px-4 py-2 rounded-xl border border-atlas-border text-sm font-heading text-slate-600">ยกเลิก</button>
+        <button onclick="confirmResetStats()" class="px-4 py-2 rounded-xl bg-atlas-coral hover:bg-red-700 text-white text-sm font-heading font-semibold">ยืนยันรีเซ็ต</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast แจ้งเตือน -->
+  <div id="toast-box" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[70] pointer-events-none"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    /* =========================================================================
+       1. ข้อมูลภูมิศาสตร์ (77 จังหวัดไทย, 13 แม่น้ำไทย, 42 ประเทศโลก, 10 แม่น้ำโลก)
+       ========================================================================= */
+
+    // สีประจำ 6 ภูมิภาคของไทย
+    const TH_REGIONS = {
+      'เหนือ': { color: '#0F766E', label: 'ภาคเหนือ' },
+      'ตะวันออกเฉียงเหนือ': { color: '#D97706', label: 'ภาคอีสาน' },
+      'กลาง': { color: '#2563EB', label: 'ภาคกลาง' },
+      'ตะวันออก': { color: '#7C3AED', label: 'ภาคตะวันออก' },
+      'ตะวันตก': { color: '#B45309', label: 'ภาคตะวันตก' },
+      'ใต้': { color: '#E11D48', label: 'ภาคใต้' }
+    };
+
+    // สีประจำ 6 ทวีปของโลก
+    const WORLD_CONTINENTS = {
+      'เอเชีย': { color: '#D97706', label: 'เอเชีย' },
+      'ยุโรป': { color: '#2563EB', label: 'ยุโรป' },
+      'อเมริกาเหนือ': { color: '#0F766E', label: 'อเมริกาเหนือ' },
+      'อเมริกาใต้': { color: '#16A34A', label: 'อเมริกาใต้' },
+      'แอฟริกา': { color: '#DC2626', label: 'แอฟริกา' },
+      'โอเชียเนีย': { color: '#7C3AED', label: 'โอเชียเนีย' }
+    };
+
+    // ข้อมูล 77 จังหวัดประเทศไทย (พิกัดจริง, ภูมิภาค, เกร็ดความรู้)
+    const THAILAND_PROVINCES = [
+      // ภาคเหนือ (9 จังหวัด)
+      { id: 'CMI', name: 'เชียงใหม่', en: 'Chiang Mai', region: 'เหนือ', lat: 18.7883, lng: 98.9853, fact: 'เป็นที่ตั้งของดอยอินทนนท์ ยอดเขาที่สูงที่สุดในประเทศไทย (2,565 เมตร)' },
+      { id: 'CRI', name: 'เชียงราย', en: 'Chiang Rai', region: 'เหนือ', lat: 19.9105, lng: 99.8406, fact: 'จังหวัดเหนือสุดของไทย มีสามเหลี่ยมทองคำจุดบรรจบไทย-ลาว-เมียนมา' },
+      { id: 'LPG', name: 'ลำปาง', en: 'Lampang', region: 'เหนือ', lat: 18.2888, lng: 99.4909, fact: 'เมืองรถม้า มีแอ่งที่ราบหุบเขาลุ่มน้ำวังและแหล่งถ่านหินลิกไนต์แม่เมาะ' },
+      { id: 'LPN', name: 'ลำพูน', en: 'Lamphun', region: 'เหนือ', lat: 18.5745, lng: 99.0087, fact: 'จังหวัดที่มีพื้นที่เล็กที่สุดในภาคเหนือและเป็นศูนย์กลางอาณาจักรหริภุญชัยโบราณ' },
+      { id: 'MSN', name: 'แม่ฮ่องสอน', en: 'Mae Hong Son', region: 'เหนือ', lat: 19.3020, lng: 97.9654, fact: 'เมืองสามหมอก มีทิวเขาถนนธงชัยและแม่น้ำปายไหลผ่าน ภูมิประเทศส่วนใหญ่เป็นภูเขา' },
+      { id: 'NAN', name: 'น่าน', en: 'Nan', region: 'เหนือ', lat: 18.7756, lng: 100.7730, fact: 'ต้นกำเนิดแม่น้ำน่าน มีทิวเขาหลวงพระบางกั้นพรมแดนไทย-ลาวทางทิศตะวันออก' },
+      { id: 'PYO', name: 'พะเยา', en: 'Phayao', region: 'เหนือ', lat: 19.1665, lng: 99.9019, fact: 'มีกว๊านพะเยา ทะเลสาบน้ำจืดขนาดใหญ่ที่สุดในภาคเหนือและเป็นต้นน้ำอิง' },
+      { id: 'PRE', name: 'แพร่', en: 'Phrae', region: 'เหนือ', lat: 18.1446, lng: 100.1403, fact: 'ตั้งอยู่ในแอ่งลุ่มน้ำยม มีแพะเมืองผีซึ่งเกิดจากการกัดเซาะของดินและหินตามธรรมชาติ' },
+      { id: 'UTT', name: 'อุตรดิตถ์', en: 'Uttaradit', region: 'เหนือ', lat: 17.6201, lng: 100.0993, fact: 'เป็นที่ตั้งของเขื่อนสิริกิติ์ เขื่อนดินที่ใหญ่ที่สุดในประเทศไทยกั้นแม่น้ำน่าน' },
+
+      // ภาคตะวันออกเฉียงเหนือ (20 จังหวัด)
+      { id: 'KSN', name: 'กาฬสินธุ์', en: 'Kalasin', region: 'ตะวันออกเฉียงเหนือ', lat: 16.4322, lng: 103.5061, fact: 'แหล่งค้นพบฟอสซิลไดโนเสาร์ที่สมบูรณ์ที่สุดแห่งหนึ่งของไทย (ภูกุ้มข้าว)' },
+      { id: 'KKN', name: 'ขอนแก่น', en: 'Khon Kaen', region: 'ตะวันออกเฉียงเหนือ', lat: 16.4322, lng: 102.8236, fact: 'ศูนย์กลางเศรษฐกิจและการศึกษาของภาคอีสานตอนกลาง มีเขื่อนอุบลรัตน์กั้นลำน้ำพอง' },
+      { id: 'CPM', name: 'ชัยภูมิ', en: 'Chaiyaphum', region: 'ตะวันออกเฉียงเหนือ', lat: 15.8068, lng: 102.0315, fact: 'ต้นกำเนิดแม่น้ำชี มีทุ่งดอกกระเจียวและทิวเขาพังเหยเป็นแนวเขตกั้นภาคกลาง' },
+      { id: 'NPM', name: 'นครพนม', en: 'Nakhon Phanom', region: 'ตะวันออกเฉียงเหนือ', lat: 17.3920, lng: 104.7695, fact: 'จังหวัดริมฝั่งแม่น้ำโขง เป็นที่ประดิษฐานพระธาตุพนมและสะพานมิตรภาพไทย-ลาว แห่งที่ 3' },
+      { id: 'NMA', name: 'นครราชสีมา', en: 'Nakhon Ratchasima', region: 'ตะวันออกเฉียงเหนือ', lat: 14.9799, lng: 102.0978, fact: 'จังหวัดที่มีพื้นที่ใหญ่ที่สุดในประเทศไทย และเป็นประตูสู่ภาคตะวันออกเฉียงเหนือ' },
+      { id: 'BKN', name: 'บึงกาฬ', en: 'Bueng Kan', region: 'ตะวันออกเฉียงเหนือ', lat: 18.3609, lng: 103.6464, fact: 'จังหวัดที่ 77 ของไทย ติดแม่น้ำโขง มีหินสามวาฬและภูทอกเป็นเอกลักษณ์ทางธรณีวิทยา' },
+      { id: 'BRM', name: 'บุรีรัมย์', en: 'Buri Ram', region: 'ตะวันออกเฉียงเหนือ', lat: 14.9930, lng: 103.1029, fact: 'มีภูเขาไฟที่ดับสนิทแล้วหลายลูก เช่น เขาพนมรุ้ง และเขากระโดง' },
+      { id: 'MKM', name: 'มหาสารคาม', en: 'Maha Sarakham', region: 'ตะวันออกเฉียงเหนือ', lat: 16.1851, lng: 103.3026, fact: 'ตั้งอยู่ใจกลางภาคอีสาน มีแม่น้ำชีไหลผ่าน ได้รับฉายาว่าตักสิลาแห่งอีสาน' },
+      { id: 'MDH', name: 'มุกดาหาร', en: 'Mukdahan', region: 'ตะวันออกเฉียงเหนือ', lat: 16.5425, lng: 104.7209, fact: 'เมืองการค้าชายแดนริมแม่น้ำโขง เชื่อมต่อเส้นทางเศรษฐกิจตะวันออก-ตะวันตก (EWEC)' },
+      { id: 'YST', name: 'ยโสธร', en: 'Yasothon', region: 'ตะวันออกเฉียงเหนือ', lat: 15.7926, lng: 104.1453, fact: 'เมืองบั้งไฟโก้และแหล่งปลูกข้าวหอมมะลิคุณภาพดีในลุ่มแม่น้ำชี' },
+      { id: 'RET', name: 'ร้อยเอ็ด', en: 'Roi Et', region: 'ตะวันออกเฉียงเหนือ', lat: 16.0538, lng: 103.6520, fact: 'มีพื้นที่ทุ่งกุลาร้องไห้ ซึ่งเป็นแหล่งปลูกข้าวหอมมะลิที่มีชื่อเสียงระดับโลก' },
+      { id: 'LEI', name: 'เลย', en: 'Loei', region: 'ตะวันออกเฉียงเหนือ', lat: 17.4860, lng: 101.7223, fact: 'มีอุทยานแห่งชาติภูกระดึงและภูเรือ อากาศหนาวเย็นที่สุดแห่งหนึ่งของประเทศ' },
+      { id: 'SNK', name: 'สกลนคร', en: 'Sakon Nakhon', region: 'ตะวันออกเฉียงเหนือ', lat: 17.1546, lng: 104.1348, fact: 'มีหนองหาร ทะเลสาบน้ำจืดธรรมชาติขนาดใหญ่ที่สุดในภาคอีสานและทิวเขาภูพาน' },
+      { id: 'SRN', name: 'สุรินทร์', en: 'Surin', region: 'ตะวันออกเฉียงเหนือ', lat: 14.8829, lng: 103.4937, fact: 'ดินแดนช้างใหญ่และผ้าไหมสุรินทร์ มีทิวเขาพนมดงรักกั้นพรมแดนไทย-กัมพูชา' },
+      { id: 'SSK', name: 'ศรีสะเกษ', en: 'Si Sa Ket', region: 'ตะวันออกเฉียงเหนือ', lat: 15.1186, lng: 104.3220, fact: 'แหล่งปลูกหอมแดง กระเทียม และทุเรียนภูเขาไฟที่มีดินอุดมสมบูรณ์จากลาวาโบราณ' },
+      { id: 'NKI', name: 'หนองคาย', en: 'Nong Khai', region: 'ตะวันออกเฉียงเหนือ', lat: 17.8783, lng: 102.7420, fact: 'ติดแม่น้ำโขง มีสะพานมิตรภาพไทย-ลาว แห่งที่ 1 เชื่อมต่อกรุงเวียงจันทน์' },
+      { id: 'NBP', name: 'หนองบัวลำภู', en: 'Nong Bua Lam Phu', region: 'ตะวันออกเฉียงเหนือ', lat: 17.2218, lng: 102.4260, fact: 'ตั้งอยู่ในแอ่งสกลนคร มีสุสานหอยหิน 150 ล้านปีและภูพานน้อย' },
+      { id: 'UDN', name: 'อุดรธานี', en: 'Udon Thani', region: 'ตะวันออกเฉียงเหนือ', lat: 17.4138, lng: 102.7872, fact: 'แหล่งโบราณคดีบ้านเชียง มรดกโลกยุคก่อนประวัติศาสตร์ และทะเลบัวแดง' },
+      { id: 'UBN', name: 'อุบลราชธานี', en: 'Ubon Ratchathani', region: 'ตะวันออกเฉียงเหนือ', lat: 15.2287, lng: 104.8564, fact: 'จุดตะวันออกสุดของไทย (ผาชนะได) เห็นพระอาทิตย์ขึ้นก่อนใครในประเทศ มีแม่น้ำสองสี' },
+      { id: 'ACR', name: 'อำนาจเจริญ', en: 'Amnat Charoen', region: 'ตะวันออกเฉียงเหนือ', lat: 15.8657, lng: 104.6258, fact: 'มีพื้นที่ราบลูกคลื่นในลุ่มน้ำเซบายและเซบก ติดแม่น้ำโขงทางทิศตะวันออก' },
+
+      // ภาคกลาง (22 จังหวัด)
+      { id: 'BKK', name: 'กรุงเทพมหานคร', en: 'Bangkok', region: 'กลาง', lat: 13.7563, lng: 100.5018, fact: 'เมืองหลวงของประเทศไทย ตั้งอยู่บริเวณดินดอนสามเหลี่ยมปากแม่น้ำเจ้าพระยา' },
+      { id: 'KPT', name: 'กำแพงเพชร', en: 'Kamphaeng Phet', region: 'กลาง', lat: 16.4828, lng: 99.5227, fact: 'เมืองมรดกโลกริมฝั่งแม่น้ำปิง มีอุทยานประวัติศาสตร์กำแพงเพชรและกล้วยไข่ขึ้นชื่อ' },
+      { id: 'CNT', name: 'ชัยนาท', en: 'Chai Nat', region: 'กลาง', lat: 15.1852, lng: 100.1251, fact: 'เป็นที่ตั้งของเขื่อนเจ้าพระยา เขื่อนทดน้ำขนาดใหญ่แห่งแรกของไทยเพื่อการชลประทาน' },
+      { id: 'NYK', name: 'นครนายก', en: 'Nakhon Nayok', region: 'กลาง', lat: 14.2069, lng: 101.2131, fact: 'มีเขื่อนขุนด่านปราการชลและพื้นที่ส่วนหนึ่งของอุทยานแห่งชาติเขาใหญ่' },
+      { id: 'NPT', name: 'นครปฐม', en: 'Nakhon Pathom', region: 'กลาง', lat: 13.8196, lng: 100.0443, fact: 'ที่ตั้งองค์พระปฐมเจดีย์ มีแม่น้ำท่าจีนไหลผ่านและเป็นแหล่งเกษตรกรรมสำคัญ' },
+      { id: 'NSN', name: 'นครสวรรค์', en: 'Nakhon Sawan', region: 'กลาง', lat: 15.7030, lng: 100.1372, fact: 'ปากน้ำโพ จุดบรรจบของแม่น้ำปิง วัง ยม น่าน เกิดเป็นแม่น้ำเจ้าพระยา มีบึงบอระเพ็ด' },
+      { id: 'NBI', name: 'นนทบุรี', en: 'Nonthaburi', region: 'กลาง', lat: 13.8621, lng: 100.5144, fact: 'จังหวัดปริมณฑลริมแม่น้ำเจ้าพระยา มีเกาะเกร็ดซึ่งเกิดจากการขุดคลองลัดแม่น้ำ' },
+      { id: 'PTE', name: 'ปทุมธานี', en: 'Pathum Thani', region: 'กลาง', lat: 14.0208, lng: 100.5250, fact: 'พื้นที่ราบลุ่มเจ้าพระยาตอนล่าง มีคลองชลประทานรังสิตและแหล่งอุตสาหกรรม-วิทยาศาสตร์' },
+      { id: 'AYA', name: 'พระนครศรีอยุธยา', en: 'Phra Nakhon Si Ayutthaya', region: 'กลาง', lat: 14.3692, lng: 100.5877, fact: 'อดีตราชธานี 417 ปี เกาะเมืองล้อมรอบด้วยแม่น้ำ 3 สาย คือ เจ้าพระยา ป่าสัก และลพบุรี' },
+      { id: 'PCT', name: 'พิจิตร', en: 'Phichit', region: 'กลาง', lat: 16.4429, lng: 100.3488, fact: 'เมืองชาละวัน มีบึงสีไฟแหล่งน้ำจืดขนาดใหญ่ และมีแม่น้ำยมกับแม่น้ำน่านไหลผ่าน' },
+      { id: 'PLK', name: 'พิษณุโลก', en: 'Phitsanulok', region: 'กลาง', lat: 16.8211, lng: 100.2659, fact: 'เมืองสองแคว (แม่น้ำน่านและแควน้อย) เป็นสี่แยกอินโดจีนเชื่อมเหนือ-อีสาน-กลาง' },
+      { id: 'PNB', name: 'เพชรบูรณ์', en: 'Phetchabun', region: 'กลาง', lat: 16.4190, lng: 101.1591, fact: 'มีทิวเขาเพชรบูรณ์ขนาบสองข้างเป็นรูปเกือกม้า ต้นกำเนิดแม่น้ำป่าสักและมีเขาค้อ-ภูทับเบิก' },
+      { id: 'LRI', name: 'ลพบุรี', en: 'Lopburi', region: 'กลาง', lat: 14.7995, lng: 100.6534, fact: 'เป็นที่ตั้งของเขื่อนป่าสักชลสิทธิ์ เขื่อนดินกักเก็บน้ำที่ยาวที่สุดในประเทศไทย' },
+      { id: 'SPK', name: 'สมุทรปราการ', en: 'Samut Prakan', region: 'กลาง', lat: 13.5991, lng: 100.5998, fact: 'ปากอ่าวแม่น้ำเจ้าพระยาไหลลงสู่อ่าวไทย เป็นที่ตั้งท่าอากาศยานสุวรรณภูมิ' },
+      { id: 'SKM', name: 'สมุทรสงคราม', en: 'Samut Songkhram', region: 'กลาง', lat: 13.4098, lng: 100.0023, fact: 'จังหวัดที่มีพื้นที่เล็กที่สุดในประเทศไทย (416 ตร.กม.) ตั้งอยู่ปากแม่น้ำแม่กลอง' },
+      { id: 'SKN', name: 'สมุทรสาคร', en: 'Samut Sakhon', region: 'กลาง', lat: 13.5475, lng: 100.2744, fact: 'ปากแม่น้ำท่าจีน เป็นแหล่งทำนาเกลือสมุทรและศูนย์กลางอาหารทะเลที่สำคัญของไทย' },
+      { id: 'SBR', name: 'สิงห์บุรี', en: 'Sing Buri', region: 'กลาง', lat: 14.8936, lng: 100.3967, fact: 'จังหวัดขนาดเล็กในที่ราบลุ่มแม่น้ำเจ้าพระยา มีประวัติศาสตร์วีรชนค่ายบางระจัน' },
+      { id: 'STI', name: 'สุโขทัย', en: 'Sukhothai', region: 'กลาง', lat: 17.0056, lng: 99.8264, fact: 'อดีตราชธานีแห่งแรกของไทย มีอุทยานประวัติศาสตร์สุโขทัยและแม่น้ำยมไหลผ่าน' },
+      { id: 'SPB', name: 'สุพรรณบุรี', en: 'Suphan Buri', region: 'กลาง', lat: 14.4745, lng: 100.1177, fact: 'อู่ข้าวอู่น้ำสำคัญของภาคกลาง มีแม่น้ำท่าจีน (แม่น้ำสุพรรณ) ไหลผ่านกลางจังหวัด' },
+      { id: 'SRI', name: 'สระบุรี', en: 'Saraburi', region: 'กลาง', lat: 14.5289, lng: 100.9101, fact: 'จุดเชื่อมต่อภาคกลางกับภาคอีสาน มีภูเขาหินปูนและแหล่งผลิตปูนซีเมนต์สำคัญ' },
+      { id: 'ATG', name: 'อ่างทอง', en: 'Ang Thong', region: 'กลาง', lat: 14.5896, lng: 100.4550, fact: 'พื้นที่ราบลุ่มไม่มีภูเขาเลย เหมาะแก่การทำนาข้าว มีแม่น้ำเจ้าพระยาและแม่น้ำน้อยไหลผ่าน' },
+      { id: 'UTI', name: 'อุทัยธานี', en: 'Uthai Thani', region: 'กลาง', lat: 15.3835, lng: 100.0246, fact: 'เป็นที่ตั้งของเขตรักษาพันธุ์สัตว์ป่าห้วยขาแข้ง มรดกโลกทางธรรมชาติของยูเนสโก' },
+
+      // ภาคตะวันออก (7 จังหวัด)
+      { id: 'CTI', name: 'จันทบุรี', en: 'Chanthaburi', region: 'ตะวันออก', lat: 12.6114, lng: 102.1039, fact: 'แหล่งอัญมณี (พลอย) และสวนผลไม้เมืองร้อน มีทิวเขาจันทบุรีและฝนตกชุก' },
+      { id: 'CCO', name: 'ฉะเชิงเทรา', en: 'Chachoengsao', region: 'ตะวันออก', lat: 13.6904, lng: 101.0780, fact: 'เมืองแปดริ้ว มีแม่น้ำบางปะกงไหลผ่านลงสู่อ่าวไทย เป็นที่ประดิษฐานหลวงพ่อโสธร' },
+      { id: 'CBI', name: 'ชลบุรี', en: 'Chon Buri', region: 'ตะวันออก', lat: 13.3611, lng: 100.9847, fact: 'ศูนย์กลางเศรษฐกิจภาคตะวันออก (EEC) มีท่าเรือน้ำลึกแหลมฉบังและหาดพัทยา' },
+      { id: 'TRT', name: 'ตราด', en: 'Trat', region: 'ตะวันออก', lat: 12.2428, lng: 102.5175, fact: 'จังหวัดตะวันออกสุดของภาคตะวันออก มีหมู่เกาะช้างและเกาะกูดที่สวยงาม' },
+      { id: 'PRI', name: 'ปราจีนบุรี', en: 'Prachin Buri', region: 'ตะวันออก', lat: 14.0509, lng: 101.3727, fact: 'ต้นน้ำแม่น้ำบางปะกง มีผืนป่ามรดกโลกดงพญาเย็น-เขาใหญ่ครอบคลุมทางตอนเหนือ' },
+      { id: 'RYG', name: 'ระยอง', en: 'Rayong', region: 'ตะวันออก', lat: 12.6814, lng: 101.2816, fact: 'ศูนย์กลางอุตสาหกรรมปิโตรเคมีมาบตาพุด แหล่งผลไม้ และเกาะเสม็ด' },
+      { id: 'SKW', name: 'สระแก้ว', en: 'Sa Kaeo', region: 'ตะวันออก', lat: 13.8240, lng: 102.0646, fact: 'ประตูการค้าชายแดนไทย-กัมพูชา (ตลาดโรงเกลือ) มีอุทยานแห่งชาติปางสีดา' },
+
+      // ภาคตะวันตก (5 จังหวัด)
+      { id: 'KRI', name: 'กาญจนบุรี', en: 'Kanchanaburi', region: 'ตะวันตก', lat: 14.0228, lng: 99.5328, fact: 'จุดบรรจบแควใหญ่-แควน้อยเป็นแม่น้ำแม่กลอง มีเขื่อนศรีนครินทร์และด่านเจดีย์สามองค์' },
+      { id: 'TAK', name: 'ตาก', en: 'Tak', region: 'ตะวันตก', lat: 16.8840, lng: 99.1259, fact: 'จุดตะวันตกสุดของไทย (อ.แม่สะเรียง/แม่สอด) เป็นที่ตั้งเขื่อนภูมิพลและน้ำตกทีลอซู' },
+      { id: 'PKN', name: 'ประจวบคีรีขันธ์', en: 'Prachuap Khiri Khan', region: 'ตะวันตก', lat: 11.8124, lng: 99.7973, fact: 'มีส่วนที่แคบที่สุดของประเทศไทย (ด่านสิงขร กว้างราว 10.6 กม.) และอ่าวมะนาว' },
+      { id: 'PBI', name: 'เพชรบุรี', en: 'Phetchaburi', region: 'ตะวันตก', lat: 13.1119, lng: 99.9447, fact: 'มีอุทยานแห่งชาติแก่งกระจานซึ่งมีพื้นที่ใหญ่ที่สุดในไทยและเป็นมรดกโลกทางธรรมชาติ' },
+      { id: 'RBR', name: 'ราชบุรี', en: 'Ratchaburi', region: 'ตะวันตก', lat: 13.5283, lng: 99.8134, fact: 'เมืองโอ่งมังกร มีแม่น้ำแม่กลองไหลผ่านและทิวเขาตะนาวศรีทางทิศตะวันตก' },
+
+      // ภาคใต้ (14 จังหวัด)
+      { id: 'KBI', name: 'กระบี่', en: 'Krabi', region: 'ใต้', lat: 8.0863, lng: 98.9063, fact: 'โดดเด่นด้วยภูมิประเทศหินปูนคาสต์ (Karst) สุสานหอย 75 ล้านปี และหมู่เกาะพีพี' },
+      { id: 'CPN', name: 'ชุมพร', en: 'Chumphon', region: 'ใต้', lat: 10.4930, lng: 99.1800, fact: 'ประตูสู่ภาคใต้ มีชายฝั่งทะเลยาวกว่า 222 กม. และเป็นแหล่งปลูกกาแฟโรบัสต้า' },
+      { id: 'TRG', name: 'ตรัง', en: 'Trang', region: 'ใต้', lat: 7.5563, lng: 99.6114, fact: 'ถิ่นกำเนิดยางพาราต้นแรกของประเทศไทย มีถ้ำมรกตและแหล่งหญ้าทะเลของพะยูน' },
+      { id: 'NRT', name: 'นครศรีธรรมราช', en: 'Nakhon Si Thammarat', region: 'ใต้', lat: 8.4304, lng: 99.9631, fact: 'มีเขาหลวง ยอดเขาที่สูงที่สุดในภาคใต้ (1,835 เมตร) และอากาศดีที่สุดแห่งหนึ่งที่คีรีวง' },
+      { id: 'NWT', name: 'นราธิวาส', en: 'Narathiwat', region: 'ใต้', lat: 6.4255, lng: 101.8253, fact: 'มีป่าพรุโต๊ะแดง ป่าพรุผืนใหญ่ที่สุดที่สมบูรณ์ในไทย และติดพรมแดนมาเลเซีย' },
+      { id: 'PTN', name: 'ปัตตานี', en: 'Pattani', region: 'ใต้', lat: 6.8695, lng: 101.2505, fact: 'เมืองท่าประวัติศาสตร์ริมอ่าวไทย มีอ่าวปัตตานีและแม่น้ำปัตตานีไหลผ่าน' },
+      { id: 'PNA', name: 'พังงา', en: 'Phang Nga', region: 'ใต้', lat: 8.4501, lng: 98.5255, fact: 'มีอ่าวพังงา เขาตะปู และหมู่เกาะสิมิลัน-สุรินทร์ที่มีแนวปะการังสมบูรณ์' },
+      { id: 'PLG', name: 'พัทลุง', en: 'Phatthalung', region: 'ใต้', lat: 7.6167, lng: 100.0740, fact: 'ติดทะเลสาบสงขลาตอนบนและมีเขตห้ามล่าสัตว์ป่าทะเลน้อย พื้นที่ชุ่มน้ำแรมซาร์แห่งแรกของไทย' },
+      { id: 'PKT', name: 'ภูเก็ต', en: 'Phuket', region: 'ใต้', lat: 7.8804, lng: 98.3923, fact: 'จังหวัดเดียวของไทยที่มีลักษณะเป็นเกาะทั้งหมด และเป็นเกาะที่ใหญ่ที่สุดในประเทศไทย' },
+      { id: 'YLA', name: 'ยะลา', en: 'Yala', region: 'ใต้', lat: 6.5411, lng: 101.2804, fact: 'จังหวัดเดียวในภาคใต้ที่ไม่มีพื้นที่ติดทะเล และมีอำเภอเบตงซึ่งเป็นจุดใต้สุดของไทย' },
+      { id: 'RNG', name: 'ระนอง', en: 'Ranong', region: 'ใต้', lat: 9.9529, lng: 98.6085, fact: 'จังหวัดที่มีฝนตกชุกที่สุดในประเทศไทย (ฝนแปดแดดสี่) และมีคอคอดกระที่แคบที่สุดในคาบสมุทร' },
+      { id: 'SKA', name: 'สงขลา', en: 'Songkhla', region: 'ใต้', lat: 7.1898, lng: 100.5954, fact: 'มีทะเลสาบสงขลา ทะเลสาบธรรมชาติที่ใหญ่ที่สุดในประเทศไทย และเมืองหาดใหญ่' },
+      { id: 'STN', name: 'สตูล', en: 'Satun', region: 'ใต้', lat: 6.6238, lng: 100.0674, fact: 'อุทยานธรณีโลกสตูล (UNESCO Global Geopark) แห่งแรกของไทย มีเกาะหลีเป๊ะ' },
+      { id: 'SNI', name: 'สุราษฎร์ธานี', en: 'Surat Thani', region: 'ใต้', lat: 9.1382, lng: 99.3217, fact: 'จังหวัดที่มีพื้นที่ใหญ่ที่สุดในภาคใต้ มีแม่น้ำตาปี เขื่อนเชี่ยวหลาน และเกาะสมุย' }
+    ];
+
+    // แม่น้ำสายสำคัญของไทย 13 สาย (พิกัด Polyline จริง)
+    const THAILAND_RIVERS = [
+      { id: 'r-chaophraya', name: 'แม่น้ำเจ้าพระยา', en: 'Chao Phraya River', region: 'กลาง', length: '372 กม.', fact: 'สายน้ำหลักของภาคกลาง เกิดจากแม่น้ำปิง วัง ยม น่าน ไหลมารวมกันที่ปากน้ำโพ จ.นครสวรรค์ แล้วไหลลงสู่อ่าวไทยที่ จ.สมุทรปราการ', coords: [[15.70, 100.14], [15.42, 100.12], [15.18, 100.12], [14.89, 100.40], [14.59, 100.45], [14.35, 100.56], [14.02, 100.53], [13.75, 100.49], [13.54, 100.59]] },
+      { id: 'r-ping', name: 'แม่น้ำปิง', en: 'Ping River', region: 'เหนือ', length: '658 กม.', fact: 'ต้นกำเนิดจากดอยเชียงดาว จ.เชียงใหม่ ไหลผ่านลำพูน ตาก (เขื่อนภูมิพล) กำแพงเพชร มาบรรจบที่นครสวรรค์', coords: [[19.40, 98.96], [18.79, 99.00], [18.42, 98.70], [17.75, 98.95], [17.24, 98.97], [16.88, 99.12], [16.48, 99.52], [16.05, 99.85], [15.70, 100.14]] },
+      { id: 'r-wang', name: 'แม่น้ำวัง', en: 'Wang River', region: 'เหนือ', length: '335 กม.', fact: 'ต้นกำเนิดจากทิวเขาผีปันน้ำ อ.วังเหนือ ไหลผ่าน จ.ลำปาง ไปบรรจบกับแม่น้ำปิงที่ อ.บ้านตาก จ.ตาก', coords: [[19.15, 99.62], [18.70, 99.60], [18.29, 99.50], [17.90, 99.25], [17.50, 99.20], [17.05, 99.07]] },
+      { id: 'r-yom', name: 'แม่น้ำยม', en: 'Yom River', region: 'เหนือ', length: '700 กม.', fact: 'ต้นกำเนิดจาก อ.ปง จ.พะเยา ไหลผ่านแพร่ สุโขทัย พิษณุโลก พิจิตร ไปบรรจบกับแม่น้ำน่านที่นครสวรรค์', coords: [[19.15, 100.28], [18.60, 100.18], [18.14, 100.14], [17.55, 99.75], [17.01, 99.83], [16.55, 100.15], [16.15, 100.25], [15.88, 100.27]] },
+      { id: 'r-nan', name: 'แม่น้ำน่าน', en: 'Nan River', region: 'เหนือ', length: '740 กม.', fact: 'แม่น้ำสาขาที่ยาวที่สุดของลุ่มน้ำเจ้าพระยา ต้นกำเนิดจาก จ.น่าน ผ่านเขื่อนสิริกิติ์ อุตรดิตถ์ พิษณุโลก พิจิตร สู่นครสวรรค์', coords: [[19.45, 101.05], [18.78, 100.77], [18.20, 100.55], [17.76, 100.56], [17.62, 100.10], [16.82, 100.26], [16.44, 100.35], [15.88, 100.27], [15.70, 100.14]] },
+      { id: 'r-pasak', name: 'แม่น้ำป่าสัก', en: 'Pa Sak River', region: 'กลาง', length: '513 กม.', fact: 'ต้นกำเนิดจากทิวเขาเพชรบูรณ์ ไหลผ่านเพชรบูรณ์ ลพบุรี (เขื่อนป่าสักชลสิทธิ์) สระบุรี บรรจบเจ้าพระยาที่อยุธยา', coords: [[17.10, 101.25], [16.42, 101.16], [15.80, 101.05], [15.20, 101.10], [14.85, 101.06], [14.53, 100.91], [14.35, 100.58]] },
+      { id: 'r-thachin', name: 'แม่น้ำท่าจีน', en: 'Tha Chin River', region: 'กลาง', length: '325 กม.', fact: 'แยกจากแม่น้ำเจ้าพระยาที่ จ.ชัยนาท ไหลผ่านสุพรรณบุรี นครปฐม และลงอ่าวไทยที่ จ.สมุทรสาคร', coords: [[15.19, 100.11], [14.80, 100.10], [14.47, 100.12], [14.15, 100.12], [13.82, 100.19], [13.54, 100.27]] },
+      { id: 'r-maeklong', name: 'แม่น้ำแม่กลอง', en: 'Mae Klong River', region: 'ตะวันตก', length: '132 กม.', fact: 'เกิดจากแควใหญ่และแควน้อยบรรจบกันที่ จ.กาญจนบุรี ไหลผ่านราชบุรี และลงอ่าวไทยที่ จ.สมุทรสงคราม', coords: [[14.55, 98.95], [14.02, 99.53], [13.82, 99.85], [13.53, 99.82], [13.41, 100.00]] },
+      { id: 'r-bangpakong', name: 'แม่น้ำบางปะกง', en: 'Bang Pakong River', region: 'ตะวันออก', length: '230 กม.', fact: 'สายน้ำสำคัญของภาคตะวันออก เกิดจากแม่น้ำปราจีนบุรีและนครนายก ไหลผ่านฉะเชิงเทราลงสู่อ่าวไทย', coords: [[14.05, 101.37], [13.90, 101.20], [13.69, 101.08], [13.48, 100.98]] },
+      { id: 'r-chi', name: 'แม่น้ำชี', en: 'Chi River', region: 'ตะวันออกเฉียงเหนือ', length: '765 กม.', fact: 'แม่น้ำที่ยาวที่สุดที่ไหลอยู่ภายในประเทศไทยตลอดสาย ต้นกำเนิดจาก จ.ชัยภูมิ ไหลผ่านขอนแก่น มหาสารคาม ร้อยเอ็ด ยโสธร บรรจบแม่น้ำมูลที่อุบลราชธานี', coords: [[16.10, 101.75], [15.85, 102.25], [16.25, 102.82], [16.18, 103.30], [16.00, 103.85], [15.79, 104.15], [15.18, 104.70]] },
+      { id: 'r-mun', name: 'แม่น้ำมูล', en: 'Mun River', region: 'ตะวันออกเฉียงเหนือ', length: '641 กม.', fact: 'สายน้ำหลักของอีสานตอนล่าง ต้นกำเนิดจากทิวเขาสันกำแพง จ.นครราชสีมา ไหลผ่านบุรีรัมย์ สุรินทร์ ศรีสะเกษ อุบลราชธานี ลงสู่แม่น้ำโขงที่โขงเจียม', coords: [[14.55, 102.05], [15.18, 102.45], [15.32, 103.25], [15.30, 104.10], [15.22, 104.86], [15.32, 105.50]] },
+      { id: 'r-tapi', name: 'แม่น้ำตาปี', en: 'Tapi River', region: 'ใต้', length: '230 กม.', fact: 'แม่น้ำที่ยาวที่สุดในภาคใต้ ต้นกำเนิดจากเขาหลวง จ.นครศรีธรรมราช ไหลผ่าน จ.สุราษฎร์ธานี ลงสู่อ่าวบ้านดอน', coords: [[8.48, 99.60], [8.75, 99.32], [9.02, 99.22], [9.16, 99.34]] },
+      { id: 'r-mekong-th', name: 'แม่น้ำโขง (ช่วงผ่านไทย)', en: 'Mekong River (Thailand)', region: 'ตะวันออกเฉียงเหนือ', length: 'ราว 950 กม. (แนวพรมแดน)', fact: 'แม่น้ำนานาชาติที่กั้นพรมแดนไทย-ลาวทางภาคเหนือ (เชียงราย) และภาคอีสาน (เลย หนองคาย บึงกาฬ นครพนม มุกดาหาร อำนาจเจริญ อุบลราชธานี)', coords: [[20.35, 100.08], [20.15, 100.45], [17.90, 101.65], [17.88, 102.74], [18.36, 103.65], [17.40, 104.78], [16.54, 104.73], [15.95, 105.35], [15.32, 105.50]] }
+    ];
+
+    // ข้อมูล 42 ประเทศและเมืองหลวงสำคัญของโลก ครบ 6 ทวีป
+    const WORLD_COUNTRIES = [
+      // เอเชีย (12)
+      { id: 'TH', name: 'ประเทศไทย', en: 'Thailand', capital: 'กรุงเทพมหานคร', continent: 'เอเชีย', lat: 15.8700, lng: 100.9925, fact: 'ตั้งอยู่ใจกลางภูมิภาคเอเชียตะวันออกเฉียงใต้ มีภูมิอากาศแบบร้อนชื้นมรสุม' },
+      { id: 'JP', name: 'ญี่ปุ่น', en: 'Japan', capital: 'โตเกียว', continent: 'เอเชีย', lat: 36.2048, lng: 138.2529, fact: 'ประเทศหมู่เกาะในแนววงแหวนแห่งไฟ (Ring of Fire) มีภูเขาไฟฟูจิเป็นสัญลักษณ์' },
+      { id: 'CN', name: 'จีน', en: 'China', capital: 'ปักกิ่ง', continent: 'เอเชีย', lat: 35.8617, lng: 104.1954, fact: 'มีพื้นที่ใหญ่ที่สุดในเอเชียตะวันออก มีที่ราบสูงทิเบตซึ่งเป็นหลังคาโลก' },
+      { id: 'IN', name: 'อินเดีย', en: 'India', capital: 'นิวเดลี', continent: 'เอเชีย', lat: 20.5937, lng: 78.9629, fact: 'อนุทวีปเอเชียใต้ มีประชากรมากที่สุดในโลกและมีเทือกเขาหิมาลัยทางตอนเหนือ' },
+      { id: 'KR', name: 'เกาหลีใต้', en: 'South Korea', capital: 'โซล', continent: 'เอเชีย', lat: 35.9078, lng: 127.7669, fact: 'ตั้งอยู่ทางตอนใต้ของคาบสมุทรเกาหลี มี 4 ฤดูกาลชัดเจนและเศรษฐกิจเทคโนโลยีชั้นนำ' },
+      { id: 'VN', name: 'เวียดนาม', en: 'Vietnam', capital: 'ฮานอย', continent: 'เอเชีย', lat: 14.0583, lng: 108.2772, fact: 'ประเทศรูปตัว S ริมทะเลจีนใต้ มีอ่าวฮาลองและดินดอนสามเหลี่ยมปากแม่น้ำโขง' },
+      { id: 'ID', name: 'อินโดนีเซีย', en: 'Indonesia', capital: 'จาการ์ตา', continent: 'เอเชีย', lat: -0.7893, lng: 113.9213, fact: 'ประเทศหมู่เกาะที่ใหญ่ที่สุดในโลก มีเกาะมากกว่า 17,000 เกาะพาดผ่านเส้นศูนย์สูตร' },
+      { id: 'SG', name: 'สิงคโปร์', en: 'Singapore', capital: 'สิงคโปร์', continent: 'เอเชีย', lat: 1.3521, lng: 103.8198, fact: 'นครรัฐเกาะปลายคาบสมุทรมลายู เป็นศูนย์กลางการเดินเรือช่องแคบมะละกา' },
+      { id: 'SA', name: 'ซาอุดีอาระเบีย', en: 'Saudi Arabia', capital: 'ริยาด', continent: 'เอเชีย', lat: 23.8859, lng: 45.0792, fact: 'ตั้งอยู่บนคาบสมุทรอาหรับ มีทะเลทรายรับอัลคาลีและแหล่งน้ำมันดิบขนาดใหญ่' },
+      { id: 'TR', name: 'ตุรกี', en: 'Turkey', capital: 'อังการา', continent: 'เอเชีย', lat: 38.9637, lng: 35.2433, fact: 'ดินแดนสองทวีป เชื่อมระหว่างเอเชียและยุโรปโดยมีช่องแคบบอสฟอรัสคั่นกลาง' },
+      { id: 'PH', name: 'ฟิลิปปินส์', en: 'Philippines', capital: 'มะนิลา', continent: 'เอเชีย', lat: 12.8797, lng: 121.7740, fact: 'ประเทศหมู่เกาะในมหาสมุทรแปซิฟิกตะวันตก มีเกาะสำคัญคือลูซอนและมินดาเนา' },
+      { id: 'MY', name: 'มาเลเซีย', en: 'Malaysia', capital: 'กัวลาลัมเปอร์', continent: 'เอเชีย', lat: 4.2105, lng: 101.9758, fact: 'แบ่งเป็นมาเลเซียตะวันตกบนคาบสมุทรมลายู และตะวันออกบนเกาะบอร์เนียว' },
+
+      // ยุโรป (10)
+      { id: 'GB', name: 'สหราชอาณาจักร', en: 'United Kingdom', capital: 'ลอนดอน', continent: 'ยุโรป', lat: 55.3781, lng: -3.4360, fact: 'ประเทศหมู่เกาะในมหาสมุทรแอตแลนติก เป็นจุดเริ่มต้นเส้นเมริเดียนแรก (กรีนิช)' },
+      { id: 'FR', name: 'ฝรั่งเศส', en: 'France', capital: 'ปารีส', continent: 'ยุโรป', lat: 46.2276, lng: 2.2137, fact: 'มีภูมิประเทศหลากหลายทั้งเทือกเขาแอลป์ ชายฝั่งเมดิเตอร์เรเนียน และแม่น้ำแซน' },
+      { id: 'DE', name: 'เยอรมนี', en: 'Germany', capital: 'เบอร์ลิน', continent: 'ยุโรป', lat: 51.1657, lng: 10.4515, fact: 'ศูนย์กลางเศรษฐกิจยุโรป มีแม่น้ำไรน์และดานูบไหลผ่านและป่าดำทางตอนใต้' },
+      { id: 'IT', name: 'อิตาลี', en: 'Italy', capital: 'โรม', continent: 'ยุโรป', lat: 41.8719, lng: 12.5674, fact: 'คาบสมุทรรูปรองเท้าบู๊ตในทะเลเมดิเตอร์เรเนียน มีภูเขาไฟวิสุเวียสและเอตนา' },
+      { id: 'ES', name: 'สเปน', en: 'Spain', capital: 'มาดริด', continent: 'ยุโรป', lat: 40.4637, lng: -3.7492, fact: 'ตั้งอยู่บนคาบสมุทรไอบีเรีย มีเทือกเขาพีเรนีสกั้นพรมแดนกับฝรั่งเศส' },
+      { id: 'RU', name: 'รัสเซีย', en: 'Russia', capital: 'มอสโก', continent: 'ยุโรป', lat: 61.5240, lng: 105.3188, fact: 'ประเทศที่มีพื้นที่ใหญ่ที่สุดในโลก ครอบคลุม 11 เขตเวลา ตั้งแต่ยุโรปถึงเอเชีย' },
+      { id: 'CH', name: 'สวิตเซอร์แลนด์', en: 'Switzerland', capital: 'เบิร์น', continent: 'ยุโรป', lat: 46.8182, lng: 8.2275, fact: 'ประเทศที่ไม่มีทางออกสู่ทะเล ตั้งอยู่ใจกลางเทือกเขาแอลป์และมีธารน้ำแข็งสวยงาม' },
+      { id: 'NO', name: 'นอร์เวย์', en: 'Norway', capital: 'ออสโล', continent: 'ยุโรป', lat: 60.4720, lng: 8.4689, fact: 'ดินแดนพระอาทิตย์เที่ยงคืน มีชายฝั่งฟยอร์ด (Fjord) ที่เกิดจากการกัดเซาะของธารน้ำแข็ง' },
+      { id: 'GR', name: 'กรีซ', en: 'Greece', capital: 'เอเธนส์', continent: 'ยุโรป', lat: 39.0742, lng: 21.8243, fact: 'ต้นกำเนิดอารยธรรมกรีกโบราณ มีเกาะในทะเลอีเจียนกว่า 2,000 เกาะ' },
+      { id: 'PL', name: 'โปแลนด์', en: 'Poland', capital: 'วอร์ซอ', continent: 'ยุโรป', lat: 51.9194, lng: 19.1451, fact: 'ตั้งอยู่ในที่ราบยุโรปเหนือ ติดทะเลบอลติกและมีแม่น้ำวิสตูลาเป็นสายน้ำหลัก' },
+
+      // อเมริกาเหนือ (5)
+      { id: 'US', name: 'สหรัฐอเมริกา', en: 'United States', capital: 'วอชิงตัน ดี.ซี.', continent: 'อเมริกาเหนือ', lat: 39.8283, lng: -98.5795, fact: 'มีภูมิประเทศครบทุกรูปแบบ ทั้งเทือกเขาร็อกกี แกรนด์แคนยอน และเกรตเลกส์' },
+      { id: 'CA', name: 'แคนาดา', en: 'Canada', capital: 'ออตตาวา', continent: 'อเมริกาเหนือ', lat: 56.1304, lng: -106.3468, fact: 'ประเทศที่ใหญ่เป็นอันดับ 2 ของโลก มีแนวชายฝั่งยาวที่สุดในโลกและทะเลสาบมากที่สุด' },
+      { id: 'MX', name: 'เม็กซิโก', en: 'Mexico', capital: 'เม็กซิโกซิตี', continent: 'อเมริกาเหนือ', lat: 23.6345, lng: -102.5528, fact: 'แหล่งอารยธรรมมายาและแอซเท็ก มีที่ราบสูงเม็กซิโกและคาบสมุทรยูกาตัน' },
+      { id: 'CU', name: 'คิวบา', en: 'Cuba', capital: 'ฮาวานา', continent: 'อเมริกาเหนือ', lat: 21.5218, lng: -77.7812, fact: 'ประเทศเกาะที่ใหญ่ที่สุดในทะเลแคริบเบียน มีภูมิอากาศแบบทุ่งหญ้าสะวันนาเขตร้อน' },
+      { id: 'PA', name: 'ปานามา', en: 'Panama', capital: 'ปานามาซิตี', continent: 'อเมริกาเหนือ', lat: 8.5380, lng: -80.7821, fact: 'คอคอดเชื่อมต่ออเมริกาเหนือ-ใต้ มีคลองปานามาเชื่อมมหาสมุทรแอตแลนติกกับแปซิฟิก' },
+
+      // อเมริกาใต้ (5)
+      { id: 'BR', name: 'บราซิล', en: 'Brazil', capital: 'บราซีเลีย', continent: 'อเมริกาใต้', lat: -14.2350, lng: -51.9253, fact: 'ประเทศที่ใหญ่ที่สุดในอเมริกาใต้ เป็นที่ตั้งของป่าฝนแอมะซอนซึ่งเป็นปอดของโลก' },
+      { id: 'AR', name: 'อาร์เจนตินา', en: 'Argentina', capital: 'บัวโนสไอเรส', continent: 'อเมริกาใต้', lat: -38.4161, lng: -63.6167, fact: 'มีทุ่งหญ้าปัมปัสอันอุดมสมบูรณ์ ที่ราบสูงปาตาโกเนีย และยอดเขาอะคอนคากัว' },
+      { id: 'PE', name: 'เปรู', en: 'Peru', region: '', capital: 'ลิมา', continent: 'อเมริกาใต้', lat: -9.1900, lng: -75.0152, fact: 'ตั้งอยู่บนแนวเทือกเขาแอนดีส เป็นที่ตั้งของมาชูปิกชูและทะเลสาบติติกากา' },
+      { id: 'CL', name: 'ชิลี', en: 'Chile', capital: 'ซานติอาโก', continent: 'อเมริกาใต้', lat: -35.6751, lng: -71.5430, fact: 'ประเทศที่มีรูปร่างเรียวยาวที่สุดในโลก มีทะเลทรายอาตากามาที่แห้งแล้งที่สุดในโลก' },
+      { id: 'CO', name: 'โคลอมเบีย', en: 'Colombia', capital: 'โบโกตา', continent: 'อเมริกาใต้', lat: 4.5709, lng: -74.2973, fact: 'ประเทศเดียวในอเมริกาใต้ที่มีชายฝั่งติดทั้งมหาสมุทรแปซิฟิกและทะเลแคริบเบียน' },
+
+      // แอฟริกา (7)
+      { id: 'EG', name: 'อียิปต์', en: 'Egypt', capital: 'ไคโร', continent: 'แอฟริกา', lat: 26.8206, lng: 30.8025, fact: 'อารยธรรมลุ่มแม่น้ำไนล์ มีทะเลทรายสะฮาราและคลองสุเอซเชื่อมทะเลเมดิเตอร์เรเนียนกับทะเลแดง' },
+      { id: 'ZA', name: 'แอฟริกาใต้', en: 'South Africa', capital: 'พริทอเรีย', continent: 'แอฟริกา', lat: -30.5595, lng: 22.9375, fact: 'อยู่ปลายใต้สุดของทวีปแอฟริกา มีแหลมกู๊ดโฮปและเป็นแหล่งแร่ทองคำ-เพชรสำคัญ' },
+      { id: 'KE', name: 'เคนยา', en: 'Kenya', capital: 'ไนโรบี', continent: 'แอฟริกา', lat: -0.0236, lng: 37.9062, fact: 'พาดผ่านเส้นศูนย์สูตร มีหุบเขาทรุดเกรตต์ริฟต์และทุ่งหญ้าสะวันนามาไซมารา' },
+      { id: 'NG', name: 'ไนจีเรีย', en: 'Nigeria', capital: 'อาบูจา', continent: 'แอฟริกา', lat: 9.0820, lng: 8.6753, fact: 'ประเทศที่มีประชากรมากที่สุดในทวีปแอฟริกา มีดินดอนสามเหลี่ยมปากแม่น้ำไนเจอร์' },
+      { id: 'MA', name: 'โมร็อกโก', en: 'Morocco', capital: 'ราบัต', continent: 'แอฟริกา', lat: 31.7917, lng: -7.0926, fact: 'ตั้งอยู่ทางตะวันตกเฉียงเหนือของแอฟริกา มีเทือกเขาแอตลาสและช่องแคบยิบรอลตาร์' },
+      { id: 'ET', name: 'เอธิโอเปีย', en: 'Ethiopia', capital: 'อาดดิสอาบาบา', continent: 'แอฟริกา', lat: 9.1450, lng: 40.4897, fact: 'ดินแดนที่ราบสูงเอธิโอเปีย ต้นกำเนิดแม่น้ำบลูไนล์และถิ่นกำเนิดกาแฟอาราบิกา' },
+      { id: 'TZ', name: 'แทนซาเนีย', en: 'Tanzania', capital: 'โดโดมา', continent: 'แอฟริกา', lat: -6.3690, lng: 34.8888, fact: 'เป็นที่ตั้งของยอดเขาคิลิมันจาโร ยอดเขาที่สูงที่สุดในทวีปแอฟริกา (5,895 เมตร)' },
+
+      // โอเชียเนีย (3)
+      { id: 'AU', name: 'ออสเตรเลีย', en: 'Australia', capital: 'แคนเบอร์รา', continent: 'โอเชียเนีย', lat: -25.2744, lng: 133.7751, fact: 'ประเทศที่เป็นทั้งทวีป มีแนวปะการังเกรตแบร์ริเออร์รีฟและทะเลทรายเอาต์แบ็ก' },
+      { id: 'NZ', name: 'นิวซีแลนด์', en: 'New Zealand', capital: 'เวลลิงตัน', continent: 'โอเชียเนีย', lat: -40.9006, lng: 174.8860, fact: 'ประกอบด้วยเกาะเหนือและเกาะใต้ มีเทือกเขาเซาเทิร์นแอลป์และบ่อน้ำพุร้อน' },
+      { id: 'PG', name: 'ปาปัวนิวกินี', en: 'Papua New Guinea', capital: 'พอร์ตมอร์สบี', continent: 'โอเชียเนีย', lat: -6.3150, lng: 143.9555, fact: 'ตั้งอยู่ทางตะวันออกของเกาะนิวกินี มีป่าฝนเขตร้อนอุดมสมบูรณ์และภาษาพูดกว่า 800 ภาษา' }
+    ];
+
+    // แม่น้ำสายสำคัญของโลก 10 สาย
+    const WORLD_RIVERS = [
+      { id: 'wr-nile', name: 'แม่น้ำไนล์', en: 'Nile River', continent: 'แอฟริกา', length: '6,650 กม.', fact: 'แม่น้ำที่ยาวที่สุดในทวีปแอฟริกาและของโลก ไหลจากทางใต้ขึ้นเหนือผ่านซูดานและอียิปต์ลงสู่ทะเลเมดิเตอร์เรเนียน', coords: [[-2.0, 31.5], [1.5, 32.5], [9.5, 31.6], [15.6, 32.5], [22.0, 31.3], [26.5, 31.7], [30.0, 31.2], [31.4, 30.8]] },
+      { id: 'wr-amazon', name: 'แม่น้ำแอมะซอน', en: 'Amazon River', continent: 'อเมริกาใต้', length: '6,400 กม.', fact: 'แม่น้ำที่มีปริมาณน้ำไหลมากที่สุดในโลก ต้นกำเนิดจากเทือกเขาแอนดีสในเปรู ไหลผ่านป่าฝนบราซิลลงสู่มหาสมุทรแอตแลนติก', coords: [[-10.5, -76.5], [-4.5, -73.5], [-3.8, -70.0], [-3.1, -60.0], [-2.2, -54.7], [-0.5, -50.0]] },
+      { id: 'wr-yangtze', name: 'แม่น้ำแยงซี', en: 'Yangtze River', continent: 'เอเชีย', length: '6,300 กม.', fact: 'แม่น้ำที่ยาวที่สุดในทวีปเอเชีย ต้นกำเนิดจากที่ราบสูงทิเบต ไหลผ่านเขื่อนสามผาและเมืองเซี่ยงไฮ้ลงสู่ทะเลจีนตะวันออก', coords: [[33.5, 92.0], [28.0, 99.5], [28.8, 104.6], [29.5, 106.5], [30.8, 111.3], [30.6, 114.3], [32.0, 118.8], [31.4, 121.8]] },
+      { id: 'wr-mississippi', name: 'แม่น้ำมิสซิสซิปปี', en: 'Mississippi River', continent: 'อเมริกาเหนือ', length: '3,730 กม.', fact: 'สายน้ำเศรษฐกิจหลักของสหรัฐอเมริกา ไหลจากตอนเหนือลงสู่ทางใต้ที่อ่าวเม็กซิโกผ่านเมืองนิวออร์ลีนส์', coords: [[47.2, -95.2], [44.9, -93.2], [41.5, -90.5], [38.6, -90.2], [35.1, -90.0], [32.3, -90.9], [29.9, -90.0], [29.1, -89.2]] },
+      { id: 'wr-danube', name: 'แม่น้ำดานูบ', en: 'Danube River', continent: 'ยุโรป', length: '2,850 กม.', fact: 'แม่น้ำที่ไหลผ่านประเทศมากที่สุดในโลกถึง 10 ประเทศในยุโรป ผ่านกรุงเวียนนา บูดาเปสต์ และเบลเกรด ลงสู่ทะเลดำ', coords: [[48.0, 8.5], [48.6, 13.5], [48.2, 16.4], [47.5, 19.0], [44.8, 20.5], [43.8, 26.0], [45.2, 29.6]] },
+      { id: 'wr-ganges', name: 'แม่น้ำคงคา', en: 'Ganges River', continent: 'เอเชีย', length: '2,525 กม.', fact: 'แม่น้ำศักดิ์สิทธิ์ของชาวฮินดู ต้นกำเนิดจากเทือกเขาหิมาลัย ไหลผ่านที่ราบตอนเหนือของอินเดียและบังกลาเทศลงสู่อ่าวเบงกอล', coords: [[30.9, 78.9], [28.5, 78.2], [25.4, 81.8], [25.3, 83.0], [25.6, 85.1], [24.0, 88.2], [22.2, 89.8]] },
+      { id: 'wr-mekong', name: 'แม่น้ำโขง', en: 'Mekong River', continent: 'เอเชีย', length: '4,350 กม.', fact: 'แม่น้ำนานาชาติสายสำคัญของเอเชียตะวันออกเฉียงใต้ ไหลผ่าน 6 ประเทศ (จีน เมียนมา ลาว ไทย กัมพูชา เวียดนาม)', coords: [[33.0, 94.5], [27.0, 99.0], [21.5, 100.5], [18.0, 102.6], [15.2, 105.8], [11.5, 104.9], [9.8, 106.5]] },
+      { id: 'wr-congo', name: 'แม่น้ำคองโก', en: 'Congo River', continent: 'แอฟริกา', length: '4,700 กม.', fact: 'แม่น้ำที่ลึกที่สุดในโลกและเป็นแม่น้ำสายเดียวที่ไหลตัดผ่านเส้นศูนย์สูตรถึง 2 ครั้ง ในแอฟริกากลาง', coords: [[-11.0, 27.5], [-4.0, 26.0], [0.5, 25.2], [2.0, 21.0], [-0.5, 17.5], [-4.3, 15.3], [-6.0, 12.4]] },
+      { id: 'wr-volga', name: 'แม่น้ำโวลกา', en: 'Volga River', continent: 'ยุโรป', length: '3,530 กม.', fact: 'แม่น้ำที่ยาวที่สุดในทวีปยุโรป ไหลผ่านใจกลางประเทศรัสเซียลงสู่ทะเลแคสเปียน', coords: [[57.2, 32.5], [57.6, 39.8], [56.3, 44.0], [55.8, 49.1], [53.2, 50.1], [48.7, 44.5], [46.3, 48.0]] },
+      { id: 'wr-murray', name: 'แม่น้ำเมอร์เรย์-ดาร์ลิง', en: 'Murray-Darling River', continent: 'โอเชียเนีย', length: '3,672 กม.', fact: 'ระบบแม่น้ำที่ยาวและสำคัญที่สุดของทวีปออสเตรเลีย เป็นแหล่งเกษตรกรรมหลักทางตะวันออกเฉียงใต้', coords: [[-28.5, 149.0], [-30.0, 145.9], [-32.5, 142.4], [-34.1, 141.9], [-34.2, 140.7], [-35.5, 138.9]] }
+    ];
+
+    // ข้อมูลสถานที่จริง 24 แห่งในประเทศไทย สำหรับเกมทายภาพดาวเทียม Google Maps
+    const SATELLITE_LOCATIONS = [
+      { id: 'sat-1', name: 'เกาะรัตนโกสินทร์และพระบรมมหาราชวัง', province: 'กรุงเทพมหานคร', region: 'กลาง', category: 'เมืองประวัติศาสตร์', lat: 13.7500, lng: 100.4913, zoom: 15, hint1: 'ภาคกลาง • เมืองประวัติศาสตร์ริมแม่น้ำสายหลัก', hint2: 'สังเกตโค้งแม่น้ำเจ้าพระยา สนามหลวงรูปวงรี และหลังคาพระบรมมหาราชวังสีส้ม-เขียว', fact: 'เกาะรัตนโกสินทร์ตั้งอยู่บนฝั่งตะวันออกของแม่น้ำเจ้าพระยา ล้อมรอบด้วยคลองคูเมืองเดิม เป็นศูนย์กลางกรุงรัตนโกสินทร์ตั้งแต่ พ.ศ. 2325' },
+      { id: 'sat-2', name: 'เกาะเมืองพระนครศรีอยุธยา', province: 'พระนครศรีอยุธยา', region: 'กลาง', category: 'เมืองมรดกโลก', lat: 14.3532, lng: 100.5685, zoom: 13, hint1: 'ภาคกลาง • อดีตราชธานีและมรดกโลก', hint2: 'สังเกตลักษณะพื้นที่เป็นเกาะเมืองขนาดใหญ่ที่ถูกแม่น้ำ 3 สายล้อมรอบทุกด้าน', fact: 'เกาะเมืองอยุธยามีแม่น้ำเจ้าพระยา ป่าสัก และลพบุรี ไหลมาบรรจบกัน ทำให้เป็นชัยภูมิที่อุดมสมบูรณ์และป้องกันข้าศึกได้ดี' },
+      { id: 'sat-3', name: 'เกาะพีพีดอน (อ่าวต้นไทร-อ่าวโละดาลัม)', province: 'กระบี่', region: 'ใต้', category: 'เกาะและชายฝั่งทะเล', lat: 7.7407, lng: 98.7784, zoom: 14, hint1: 'ภาคใต้ • เกาะท่องเที่ยวชื่อดังฝั่งอันดามัน', hint2: 'สังเกตสันทรายแคบๆ ที่มีอ่าวโค้งสองฝั่งหันหลังชนกันเป็นรูปคล้ายผีเสื้อหรือดัมเบล', fact: 'เกาะพีพีดอนเกิดจากเขาหินปูนสองลูกที่เชื่อมกันด้วยสันทราย (Tombolo) เกิดเป็นอ่าวต้นไทรทางทิศใต้และอ่าวโละดาลัมทางทิศเหนือ' },
+      { id: 'sat-4', name: 'เกาะสมุย', province: 'สุราษฎร์ธานี', region: 'ใต้', category: 'เกาะขนาดใหญ่', lat: 9.5120, lng: 100.0136, zoom: 12, hint1: 'ภาคใต้ • เกาะขนาดใหญ่ฝั่งอ่าวไทย', hint2: 'สังเกตเกาะขนาดใหญ่รูปร่างค่อนข้างกลม มีภูเขาตรงกลางและถนนวงแหวนรอบเกาะ', fact: 'เกาะสมุยเป็นเกาะที่ใหญ่เป็นอันดับ 2 ของประเทศไทย รองจากเกาะภูเก็ต โดดเด่นด้วยหาดทรายขาวและสวนมะพร้าว' },
+      { id: 'sat-5', name: 'เขื่อนภูมิพล', province: 'ตาก', region: 'ตะวันตก', category: 'เขื่อนและอ่างเก็บน้ำ', lat: 17.2425, lng: 98.9722, zoom: 14, hint1: 'ภาคตะวันตก • เขื่อนอเนกประสงค์ขนาดใหญ่', hint2: 'สังเกตสันเขื่อนคอนกรีตโค้งกั้นระหว่างหุบเขาแคบๆ เหนือลำน้ำปิง', fact: 'เขื่อนภูมิพลเป็นเขื่อนคอนกรีตโค้งที่ใหญ่ที่สุดในประเทศไทยและเอเชียตะวันออกเฉียงใต้ กั้นแม่น้ำปิงที่เขาแก้ว อ.สามเงา' },
+      { id: 'sat-6', name: 'เขื่อนรัชชประภา (เชี่ยวหลาน)', province: 'สุราษฎร์ธานี', region: 'ใต้', category: 'เขื่อนและเขาหินปูน', lat: 8.9728, lng: 98.8142, zoom: 13, hint1: 'ภาคใต้ • อ่างเก็บน้ำในอุทยานแห่งชาติเขาสก', hint2: 'สังเกตผืนน้ำสีเขียวมรกตขนาดใหญ่ที่มีเกาะเขาหินปูนสูงชันโผล่ขึ้นกระจายอยู่ทั่วไป', fact: 'ได้รับฉายาว่า "กุ้ยหลินเมืองไทย" เกิดจากการสร้างเขื่อนกั้นคลองพระแสง ทำให้ยอดเขาหินปูนกลายเป็นเกาะกลางน้ำกว่า 100 เกาะ' },
+      { id: 'sat-7', name: 'อุทยานประวัติศาสตร์สุโขทัย', province: 'สุโขทัย', region: 'กลาง', category: 'เมืองมรดกโลก', lat: 17.0185, lng: 99.7033, zoom: 15, hint1: 'ภาคกลางตอนบน • เมืองโบราณมรดกโลก', hint2: 'สังเกตผังเมืองโบราณรูปสี่เหลี่ยมผืนผ้าที่มีคูน้ำ-คันดิน 3 ชั้น และตระพัง (สระน้ำ) ขนาดใหญ่ล้อมรอบวัดมหาธาตุ', fact: 'ผังเมืองสุโขทัยสะท้อนภูมิปัญญาการจัดการน้ำโบราณ มีการขุดตระพังเก็บน้ำและคันดินกั้นน้ำเพื่อใช้ในเมืองตลอดปี' },
+      { id: 'sat-8', name: 'คูเมืองเชียงใหม่', province: 'เชียงใหม่', region: 'เหนือ', category: 'ผังเมืองโบราณ', lat: 18.7883, lng: 98.9853, zoom: 14, hint1: 'ภาคเหนือ • ศูนย์กลางอาณาจักรล้านนา', hint2: 'สังเกตคูน้ำรูปสี่เหลี่ยมจัตุรัสที่คมชัดมากใจกลางเมืองขนาดใหญ่ มีแม่น้ำปิงอยู่ทางทิศตะวันออก', fact: 'คูเมืองเชียงใหม่สร้างขึ้นเมื่อ พ.ศ. 1839 ในสมัยพญามังราย เป็นรูปสี่เหลี่ยมจัตุรัสขนาดประมาณ 1.6 x 1.6 กิโลเมตร' },
+      { id: 'sat-9', name: 'ท่าอากาศยานสุวรรณภูมิ', province: 'สมุทรปราการ', region: 'กลาง', category: 'โครงสร้างพื้นฐาน', lat: 13.6900, lng: 100.7501, zoom: 14, hint1: 'ภาคกลาง (ปริมณฑล) • ศูนย์กลางการบินนานาชาติ', hint2: 'สังเกตทางวิ่งเครื่องบิน (รันเวย์) ขนาดใหญ่เรียงขนานกัน และอาคารผู้โดยสารรูปทรงสมมาตรขนาดมหึมา', fact: 'ตั้งอยู่ในพื้นที่หนองงูเห่า อ.บางพลี มีพื้นที่ประมาณ 20,000 ไร่ เป็นท่าอากาศยานหลักของประเทศไทยตั้งแต่ พ.ศ. 2549' },
+      { id: 'sat-10', name: 'คุ้งบางกระเจ้า', province: 'สมุทรปราการ', region: 'กลาง', category: 'พื้นที่สีเขียวริมแม่น้ำ', lat: 13.6895, lng: 100.5668, zoom: 13, hint1: 'ภาคกลาง (ปริมณฑล) • ปอดของกรุงเทพฯ', hint2: 'สังเกตพื้นที่ป่าสีเขียวเข้มรูปทรงคล้าย "กระเพาะหมู" ที่ถูกล้อมรอบด้วยโค้งแม่น้ำเจ้าพระยา', fact: 'คุ้งบางกระเจ้าได้รับการยกย่องจากนิตยสาร Time ให้เป็นพื้นที่สีเขียวกลางเมืองที่ดีที่สุดในเอเชีย (Best Urban Oasis)' },
+      { id: 'sat-11', name: 'แหลมตะลุมพุก', province: 'นครศรีธรรมราช', region: 'ใต้', category: 'จะงอยทรายชายฝั่ง', lat: 8.4980, lng: 100.1450, zoom: 12, hint1: 'ภาคใต้ฝั่งอ่าวไทย • ภูมิประเทศชายฝั่งแบบสันทราย', hint2: 'สังเกตแหลมทรายเรียวยาวคล้ายพระจันทร์เสี้ยวที่ยื่นโค้งออกไปในทะเลฝั่งอ่าวไทย', fact: 'แหลมตะลุมพุกเป็นจะงอยทราย (Sand Spit) ที่เกิดจากการพัดพาตะกอนทรายของคลื่นลม มีความยาวราว 6 กม. ก่อให้เกิดอ่าวปากพนัง' },
+      { id: 'sat-12', name: 'เกาะสีชัง', province: 'ชลบุรี', region: 'ตะวันออก', category: 'เกาะและท่าเรือ', lat: 13.1538, lng: 100.8085, zoom: 13, hint1: 'ภาคตะวันออก • เกาะประวัติศาสตร์ในอ่าวไทย', hint2: 'สังเกตเกาะขนาดกลางรูปทรงเรียวยาว มีเรือสินค้าขนาดใหญ่จอดทอดสมอลอยลำอยู่รอบเกาะจำนวนมาก', fact: 'เกาะสีชังเป็นจุดขนถ่ายสินค้ากลางทะเลที่สำคัญของไทย และเคยเป็นที่ประทับแปรพระราชฐานในสมัยรัชกาลที่ 5' },
+      { id: 'sat-13', name: 'อ่าวพัทยาและแหลมบาลีฮาย', province: 'ชลบุรี', region: 'ตะวันออก', category: 'เมืองชายฝั่งท่องเที่ยว', lat: 12.9276, lng: 100.8771, zoom: 14, hint1: 'ภาคตะวันออก • เมืองท่องเที่ยวชายทะเลระดับโลก', hint2: 'สังเกตแนวชายหาดโค้งยาวที่มีตึกสูงหนาแน่น และมีแหลมยื่นออกทะเลพร้อมท่าเทียบเรือและเขื่อนกันคลื่น', fact: 'อ่าวพัทยามีลักษณะเป็นอ่าวโค้งรับลมทะเล และแหลมบาลีฮายเป็นท่าเรือหลักสำหรับเดินทางไปยังเกาะล้าน' },
+      { id: 'sat-14', name: 'สะพานมิตรภาพไทย-ลาว แห่งที่ 1', province: 'หนองคาย', region: 'ตะวันออกเฉียงเหนือ', category: 'สะพานข้ามพรมแดน', lat: 17.8788, lng: 102.7154, zoom: 15, hint1: 'ภาคตะวันออกเฉียงเหนือ • จุดเชื่อมต่อไทย-ลาว', hint2: 'สังเกตสะพานตรงยาวข้ามแม่น้ำโขงขนาดใหญ่ ที่มีทั้งถนนและทางรถไฟอยู่ตรงกลาง', fact: 'เปิดใช้งานเมื่อ พ.ศ. 2537 เป็นสะพานแห่งแรกที่ข้ามแม่น้ำโขงตอนล่าง เชื่อมต่อจังหวัดหนองคายกับนครหลวงเวียงจันทน์' },
+      { id: 'sat-15', name: 'สามเหลี่ยมทองคำ (สบรวก)', province: 'เชียงราย', region: 'เหนือ', category: 'จุดบรรจบพรมแดน 3 ประเทศ', lat: 20.3526, lng: 100.0825, zoom: 14, hint1: 'ภาคเหนือสุดของไทย • พรมแดนไทย-ลาว-เมียนมา', hint2: 'สังเกตจุดที่แม่น้ำสายเล็ก (แม่น้ำรวก) ไหลมาบรรจบกับแม่น้ำโขงขนาดใหญ่ เกิดเป็นสามแยกน้ำระหว่าง 3 ประเทศ', fact: 'สบรวก อ.เชียงแสน คือจุดที่แม่น้ำรวกบรรจบแม่น้ำโขง เป็นพรมแดนธรรมชาติเชื่อมต่อประเทศไทย เมียนมา และลาว' },
+      { id: 'sat-16', name: 'อุทยานประวัติศาสตร์พิมาย', province: 'นครราชสีมา', region: 'ตะวันออกเฉียงเหนือ', category: 'โบราณสถานขอม', lat: 15.2208, lng: 102.4939, zoom: 16, hint1: 'ภาคตะวันออกเฉียงเหนือ • ปราสาทหินขนาดใหญ่ที่สุดในไทย', hint2: 'สังเกตผังปราสาทหินรูปสี่เหลี่ยมผืนผ้ามีกำแพงแก้วและปรางค์ประธานอยู่ตรงกลาง ล้อมด้วยชุมชนเมืองเก่า', fact: 'ปราสาทหินพิมายสร้างขึ้นในพุทธศตวรรษที่ 16–17 ตามคติพุทธศาสนามหายาน เป็นต้นแบบสถาปัตยกรรมของนครวัด' },
+      { id: 'sat-17', name: 'เกาะยอและสะพานติณสูลานนท์', province: 'สงขลา', region: 'ใต้', category: 'เกาะกลางทะเลสาบ', lat: 7.1636, lng: 100.5416, zoom: 13, hint1: 'ภาคใต้ • ทะเลสาบธรรมชาติใหญ่ที่สุดในไทย', hint2: 'สังเกตเกาะขนาดกลางในทะเลสาบสงขลาที่มีสะพานคอนกรีตยาวสองช่วงพาดผ่านเกาะเชื่อมฝั่งเหนือและฝั่งใต้', fact: 'สะพานติณสูลานนท์เป็นสะพานคอนกรีตข้ามน้ำที่ยาวที่สุดในประเทศไทย (รวม 2 ช่วงยาว 2,640 เมตร) เชื่อมเกาะยอกับแผ่นดินใหญ่' },
+      { id: 'sat-18', name: 'กว๊านพะเยา', province: 'พะเยา', region: 'เหนือ', category: 'ทะเลสาบน้ำจืด', lat: 19.1670, lng: 99.8820, zoom: 12, hint1: 'ภาคเหนือ • แหล่งน้ำจืดขนาดใหญ่', hint2: 'สังเกตทะเลสาบน้ำจืดรูปทรงคล้ายพระจันทร์เสี้ยวขนาดใหญ่ ขอบฝั่งตะวันออกติดตัวเมืองและมีทิวเขาอยู่ทางตะวันตก', fact: 'กว๊านพะเยามีพื้นที่ราว 12,831 ไร่ เป็นแหล่งเพาะพันธุ์ปลาน้ำจืดและแหล่งน้ำหล่อเลี้ยงชีวิตชาวพะเยา' },
+      { id: 'sat-19', name: 'บึงบอระเพ็ด', province: 'นครสวรรค์', region: 'กลาง', category: 'บึงน้ำจืดขนาดใหญ่', lat: 15.7060, lng: 100.2460, zoom: 12, hint1: 'ภาคกลางตอนบน • ทะเลสาบน้ำจืดใหญ่ที่สุดในไทย', hint2: 'สังเกตผืนน้ำจืดและพื้นที่ชุ่มน้ำขนาดมหึมาทางทิศตะวันออกของจุดบรรจบแม่น้ำเจ้าพระยา', fact: 'บึงบอระเพ็ดมีพื้นที่กว่า 132,737 ไร่ เป็นแหล่งอาศัยของนกน้ำอพยพและปลาน้ำจืดกว่า 140 ชนิด' },
+      { id: 'sat-20', name: 'ช่องแคบปากพระและสะพานสารสิน', province: 'ภูเก็ต', region: 'ใต้', category: 'ช่องแคบและสะพานข้ามทะเล', lat: 8.1980, lng: 98.2975, zoom: 14, hint1: 'ภาคใต้ฝั่งอันดามัน • จุดเชื่อมเกาะใหญ่ที่สุดของไทยกับแผ่นดิน', hint2: 'สังเกตช่องแคบทะเลแคบๆ ที่มีสะพานคู่ขนานพาดข้ามเชื่อมระหว่างแผ่นดินใหญ่ (พังงา) กับเกาะทางตอนใต้', fact: 'ช่องแคบปากพระคั่นระหว่าง จ.พังงา กับ จ.ภูเก็ต มีสะพานสารสินและสะพานท้าวเทพกระษัตรีเป็นเส้นทางบกหลักเข้าสู่เกาะภูเก็ต' },
+      { id: 'sat-21', name: 'เขื่อนป่าสักชลสิทธิ์', province: 'ลพบุรี', region: 'กลาง', category: 'เขื่อนดินและทางรถไฟลอยน้ำ', lat: 14.8560, lng: 101.0660, zoom: 13, hint1: 'ภาคกลาง • เขื่อนดินกักเก็บน้ำที่ยาวที่สุดในไทย', hint2: 'สังเกตสันเขื่อนดินยาวตรงหลายกิโลเมตร และแนวเส้นทางรถไฟที่พาดข้ามผืนน้ำอ่างเก็บน้ำขนาดใหญ่', fact: 'เขื่อนป่าสักชลสิทธิ์เป็นโครงการอันเนื่องมาจากพระราชดำริ ร.9 มีความยาวสันเขื่อน 4,860 เมตร ช่วยบรรเทาน้ำท่วมลุ่มน้ำเจ้าพระยา' },
+      { id: 'sat-22', name: 'ปากแม่น้ำแม่กลองและนาเกลือ', province: 'สมุทรสงคราม', region: 'กลาง', category: 'ปากแม่น้ำและนาเกลือ', lat: 13.3665, lng: 100.0085, zoom: 13, hint1: 'ภาคกลางตอนล่าง • จังหวัดที่เล็กที่สุดในประเทศไทย', hint2: 'สังเกตปากแม่น้ำที่ไหลลงสู่อ่าวไทย ขนาบด้วยแปลงสี่เหลี่ยมเรขาคณิตสีขาว-น้ำตาลของนาเกลือและนากุ้งจำนวนมาก', fact: 'พื้นที่ชายฝั่งสมุทรสงครามและดอนหอยหลอดมีความอุดมสมบูรณ์สูงจากตะกอนปากแม่น้ำแม่กลอง และเป็นแหล่งผลิตเกลือสมุทรสำคัญ' },
+      { id: 'sat-23', name: 'สะพานข้ามแม่น้ำแคว', province: 'กาญจนบุรี', region: 'ตะวันตก', category: 'สะพานประวัติศาสตร์', lat: 14.0410, lng: 99.5037, zoom: 16, hint1: 'ภาคตะวันตก • อนุสรณ์สถานสมัยสงครามโลกครั้งที่ 2', hint2: 'สังเกตสะพานเหล็กทางรถไฟพาดข้ามแม่น้ำแควใหญ่ที่มีแม่น้ำสีเขียวเข้มไหลคดเคี้ยวผ่านตัวเมือง', fact: 'สะพานข้ามแม่น้ำแควเป็นส่วนหนึ่งของทางรถไฟสายมรณะที่สร้างขึ้นในสมัยสงครามโลกครั้งที่ 2 เพื่อเชื่อมไทยไปยังเมียนมา' },
+      { id: 'sat-24', name: 'ทะเลบัวแดง (หนองหานกุมภวาปี)', province: 'อุดรธานี', region: 'ตะวันออกเฉียงเหนือ', category: 'พื้นที่ชุ่มน้ำและทะเลสาบ', lat: 17.2130, lng: 103.0350, zoom: 12, hint1: 'ภาคตะวันออกเฉียงเหนือ • แหล่งน้ำธรรมชาติขนาดใหญ่', hint2: 'สังเกตผืนน้ำขนาดใหญ่ที่มีกอพืชน้ำและเกาะกลางน้ำกระจายอยู่ เป็นต้นกำเนิดลำน้ำปาว', fact: 'หนองหานกุมภวาปีมีพื้นที่กว่า 22,500 ไร่ ในฤดูหนาว (ธ.ค.-ก.พ.) ดอกบัวสายสีแดงอมชมพูจะบานสะพรั่งเต็มผืนน้ำ' }
+    ];
+
+    /* =========================================================================
+       2. สถานะของแอปพลิเคชัน (State) และสถิติ (LocalStorage)
+       ========================================================================= */
+    const STATS_KEY = 'geoquest_th_stats_v1';
+
+    const BASEMAPS = [
+      { name: 'Voyager (ไร้ชื่อ)', url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', attr: '&copy; OpenStreetMap &copy; CARTO' },
+      { name: 'Positron (สว่าง)', url: 'https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', attr: '&copy; OpenStreetMap &copy; CARTO' },
+      { name: 'Relief (ภูมิประเทศ)', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}', attr: '&copy; Esri World Shaded Relief' }
+    ];
+
+    const QUIZ_MODES_META = {
+      thailand: [
+        { id: 'th-province', name: 'ทายตำแหน่งจังหวัด', icon: '📍', desc: 'คลิกตำแหน่งจังหวัดบนแผนที่ไทย', hasFilter: true, hasCount: true },
+        { id: 'th-river', name: 'ทายแม่น้ำสำคัญของไทย', icon: '〰️', desc: 'คลิกเส้นแม่น้ำ 13 สายของไทย', hasFilter: false, hasCount: false },
+        { id: 'th-region', name: 'ทายภูมิภาคของจังหวัด', icon: '🧭', desc: 'ดูหมุดจังหวัดแล้วเลือกภูมิภาคให้ถูก', hasFilter: false, hasCount: true }
+      ],
+      world: [
+        { id: 'w-country', name: 'ทายตำแหน่งประเทศ', icon: '🌍', desc: 'คลิกตำแหน่งประเทศบนแผนที่โลก', hasFilter: true, hasCount: true },
+        { id: 'w-capital', name: 'ทายประเทศจากเมืองหลวง', icon: '🏛️', desc: 'รู้ชื่อเมืองหลวง แล้วคลิกประเทศให้ถูก', hasFilter: true, hasCount: true },
+        { id: 'w-river', name: 'ทายแม่น้ำสำคัญของโลก', icon: '〰️', desc: 'คลิกเส้นแม่น้ำ 10 สายสำคัญของโลก', hasFilter: false, hasCount: false },
+        { id: 'w-continent', name: 'ทายทวีปของประเทศ', icon: '🗺️', desc: 'ดูหมุดประเทศแล้วเลือกทวีปให้ถูก', hasFilter: false, hasCount: true }
+      ],
+      satellite: [
+        { id: 'sat-choice', name: 'ทายภาพ Google Maps (4 ตัวเลือก)', icon: '🛰️', desc: 'ระดับประถม/มือใหม่' },
+        { id: 'sat-pin', name: 'ทายภาพ Google Maps (ปักหมุด)', icon: '📍', desc: 'ระดับมัธยม/GeoGuessr' }
+      ]
+    };
+
+    let state = {
+      scope: 'thailand',        // 'thailand' | 'world'
+      appMode: 'explore',       // 'explore' | 'quiz'
+      basemapIdx: 0,
+      showLabels: false,
+      showRivers: true,
+      exploreFilter: 'ทั้งหมด',
+      soundEnabled: true,
+
+      // ตั้งค่าเกมที่เลือกใน Modal
+      selectedQuizMode: 'th-province',
+      selectedQuizCount: 10,
+
+      // สถานะขณะเล่นเกม
+      quizQueue: [],
+      quizIndex: 0,
+      quizScore: 0,
+      quizCorrectCount: 0,
+      quizStreak: 0,
+      quizMaxStreak: 0,
+      quizAnswered: false,
+      quizHintUsed: false,
+      quizSeconds: 0,
+      quizTimerInterval: null
+    };
+
+    let stats = loadStats();
+    let map, currentTileLayer;
+    let pointLayerGroup, riverLayerGroup, feedbackLayerGroup;
+    let markerMap = new Map(); // id -> L.CircleMarker
+    let riverMap = new Map();  // id -> { visibleLine, hitLine, data }
+
+    function getDefaultStats() {
+      return { totalGames: 0, totalScore: 0, modes: {} };
+    }
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(STATS_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { console.error(e); }
+      return getDefaultStats();
+    }
+
+    function saveStats() {
+      try {
+        localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+      } catch (e) { console.error(e); }
+    }
+
+    /* =========================================================================
+       3. เสียงเอฟเฟกต์ด้วย Web Audio API
+       ========================================================================= */
+    let audioCtx = null;
+    function playSound(type) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'correct') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.14); // G5
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (type === 'wrong') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(150, now + 0.22);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now);
+          osc.stop(now + 0.28);
+        } else if (type === 'finish') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.setValueAtTime(freq, now + i * 0.1);
+            g.gain.setValueAtTime(0.14, now + i * 0.1);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.25);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + i * 0.1);
+            o.stop(now + i * 0.1 + 0.25);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊' : '🔇';
+      showToast(state.soundEnabled ? 'เปิดเสียงเอฟเฟกต์แล้ว' : 'ปิดเสียงเอฟเฟกต์แล้ว');
+    }
+
+    /* =========================================================================
+       4. การเริ่มต้นและจัดการแผนที่ Leaflet
+       ========================================================================= */
+    function initMap() {
+      map = L.map('map', {
+        center: [13.2, 101.0],
+        zoom: 6,
+        minZoom: 2,
+        maxZoom: 11,
+        zoomControl: false,
+        worldCopyJump: true
+      });
+
+      L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+      pointLayerGroup = L.layerGroup().addTo(map);
+      riverLayerGroup = L.layerGroup().addTo(map);
+      feedbackLayerGroup = L.layerGroup().addTo(map);
+
+      applyBasemap(0);
+      switchScope('thailand', true);
+      updateMainNavStyles('explore');
+
+      // อัปเดตขนาดแผนที่อีกครั้งหลังโหลด CSS/เลย์เอาต์สมบูรณ์
+      setTimeout(() => { if (map) map.invalidateSize(); }, 200);
+      window.addEventListener('load', () => { if (map) map.invalidateSize(); });
+    }
+
+    // เลื่อนมุมมองแผนที่อย่างปลอดภัย ป้องกันข้อผิดพลาด NaN ของ Leaflet flyTo เมื่อคอนเทนเนอร์ขนาดเป็น 0
+    function safeFlyTo(targetMap, coords, zoom, duration = 0.6, animate = true) {
+      if (!targetMap || !Array.isArray(coords) || coords.length < 2) return;
+      const lat = Number(coords[0]);
+      const lng = Number(coords[1]);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      let size = targetMap.getSize();
+      if (!size || size.x <= 0 || size.y <= 0) {
+        targetMap.invalidateSize(false);
+        size = targetMap.getSize();
+      }
+
+      if (!animate || !size || size.x <= 0 || size.y <= 0) {
+        targetMap.setView([lat, lng], zoom, { animate: false });
+      } else {
+        targetMap.flyTo([lat, lng], zoom, { duration });
+      }
+    }
+
+    // เปลี่ยนสไตล์แผนที่ฐาน (Basemap)
+    function applyBasemap(idx) {
+      state.basemapIdx = idx;
+      const bm = BASEMAPS[idx];
+      if (currentTileLayer) {
+        map.removeLayer(currentTileLayer);
+      }
+      currentTileLayer = L.tileLayer(bm.url, {
+        attribution: bm.attr,
+        maxZoom: 18
+      }).addTo(map);
+
+      const btn = document.getElementById('btn-basemap');
+      if (btn) btn.title = `สไตล์แผนที่: ${bm.name} (คลิกเพื่อเปลี่ยน)`;
+    }
+
+    function cycleBasemap() {
+      const nextIdx = (state.basemapIdx + 1) % BASEMAPS.length;
+      applyBasemap(nextIdx);
+      showToast(`เปลี่ยนสไตล์แผนที่เป็น: ${BASEMAPS[nextIdx].name}`);
+    }
+
+    function resetMapView(animate = true) {
+      if (state.scope === 'thailand') {
+        safeFlyTo(map, [13.2, 101.0], 6, 0.6, animate);
+      } else {
+        safeFlyTo(map, [20, 15], 2, 0.6, animate);
+      }
+    }
+
+    // สลับขอบเขตแผนที่ระหว่าง ประเทศไทย / โลก
+    function switchScope(scope, isInitial = false) {
+      state.scope = scope;
+      state.exploreFilter = 'ทั้งหมด';
+      state.selectedQuizMode = scope === 'thailand' ? 'th-province' : 'w-country';
+
+      // อัปเดตสไตล์ปุ่มเลือกขอบเขต
+      const btnTh = document.getElementById('btn-scope-th');
+      const btnWorld = document.getElementById('btn-scope-world');
+      if (scope === 'thailand') {
+        btnTh.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-atlas-teal text-white shadow';
+        btnWorld.className = 'px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1 text-atlas-sand hover:bg-white/10';
+      } else {
+        btnWorld.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 bg-atlas-teal text-white shadow';
+        btnTh.className = 'px-2.5 py-1 rounded-lg text-xs font-medium transition-all flex items-center gap-1 text-atlas-sand hover:bg-white/10';
+      }
+
+      // ล้างช่องค้นหาและกลับสู่โหมดสำรวจหากกำลังเล่นเกมอยู่
+      const searchInput = document.getElementById('explore-search');
+      if (searchInput) searchInput.value = '';
+      const searchBox = document.getElementById('search-results');
+      if (searchBox) searchBox.classList.add('hidden');
+
+      closeInfoCard();
+      stopQuizTimer();
+      feedbackLayerGroup.clearLayers();
+
+      if (state.appMode === 'quiz') {
+        state.appMode = 'explore';
+        document.getElementById('quiz-hud').classList.add('hidden');
+        document.getElementById('explore-panel').classList.remove('hidden');
+        updateMainNavStyles('explore');
+      }
+
+      renderExploreFilters();
+      renderMapData();
+      resetMapView(!isInitial);
+    }
+
+    /* =========================================================================
+       5. การวาดหมุดจังหวัด/ประเทศ และเส้นแม่น้ำลงบนแผนที่
+       ========================================================================= */
+    function renderMapData() {
+      pointLayerGroup.clearLayers();
+      riverLayerGroup.clearLayers();
+      markerMap.clear();
+      riverMap.clear();
+
+      const isTh = state.scope === 'thailand';
+      const points = isTh ? THAILAND_PROVINCES : WORLD_COUNTRIES;
+      const rivers = isTh ? THAILAND_RIVERS : WORLD_RIVERS;
+      const mode = state.selectedQuizMode;
+
+      // ตัดสินใจว่าจะแสดงชั้นข้อมูลใดบ้างตามโหมดปัจจุบัน
+      const shouldShowPoints =
+        state.appMode === 'explore' ||
+        (state.appMode === 'quiz' && ['th-province', 'w-country', 'w-capital'].includes(mode));
+
+      const shouldShowRivers =
+        (state.appMode === 'explore' && state.showRivers) ||
+        (state.appMode === 'quiz' && ['th-river', 'w-river'].includes(mode));
+
+      // วาดเส้นแม่น้ำ (เพิ่มเส้นโปร่งใสขนาดใหญ่ทับเพื่อให้ง่ายต่อการคลิกบนมือถือ)
+      if (shouldShowRivers) {
+        rivers.forEach(river => {
+          const visibleLine = L.polyline(river.coords, {
+            color: '#0284C7',
+            weight: state.appMode === 'quiz' ? 4.5 : 3.5,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(riverLayerGroup);
+
+          const hitLine = L.polyline(river.coords, {
+            color: '#0284C7',
+            weight: 18,
+            opacity: 0,
+            interactive: true
+          }).addTo(riverLayerGroup);
+
+          if (state.appMode === 'explore') {
+            hitLine.bindTooltip(river.name, {
+              permanent: state.showLabels,
+              direction: 'center',
+              className: 'atlas-tooltip'
+            });
+            hitLine.on('mouseover', () => visibleLine.setStyle({ weight: 6, color: '#0369A1' }));
+            hitLine.on('mouseout', () => visibleLine.setStyle({ weight: 3.5, color: '#0284C7' }));
+            hitLine.on('click', () => showInfoCard(river, 'river'));
+          } else {
+            hitLine.on('mouseover', () => {
+              if (!state.quizAnswered) visibleLine.setStyle({ weight: 6.5, color: '#0369A1' });
+            });
+            hitLine.on('mouseout', () => {
+              if (!state.quizAnswered) visibleLine.setStyle({ weight: 4.5, color: '#0284C7' });
+            });
+            hitLine.on('click', (e) => handleQuizRiverClick(river, e.latlng));
+          }
+
+          riverMap.set(river.id, { visibleLine, hitLine, data: river });
+        });
+      }
+
+      // วาดหมุดจังหวัดหรือประเทศ
+      if (shouldShowPoints) {
+        const filteredPoints = state.appMode === 'explore' && state.exploreFilter !== 'ทั้งหมด'
+          ? points.filter(p => (isTh ? p.region : p.continent) === state.exploreFilter)
+          : points;
+
+        filteredPoints.forEach(item => {
+          const groupKey = isTh ? item.region : item.continent;
+          const groupMeta = isTh ? TH_REGIONS[groupKey] : WORLD_CONTINENTS[groupKey];
+          const fillColor = state.appMode === 'quiz' ? '#13294B' : (groupMeta ? groupMeta.color : '#0F766E');
+
+          const marker = L.circleMarker([item.lat, item.lng], {
+            radius: isTh ? 7 : 7.5,
+            fillColor: fillColor,
+            color: '#FFFFFF',
+            weight: 2,
+            fillOpacity: 0.92
+          }).addTo(pointLayerGroup);
+
+          if (state.appMode === 'explore') {
+            marker.bindTooltip(item.name, {
+              permanent: state.showLabels,
+              direction: 'top',
+              offset: [0, -6],
+              className: 'atlas-tooltip'
+            });
+            marker.on('mouseover', () => marker.setStyle({ radius: 9.5 }));
+            marker.on('mouseout', () => marker.setStyle({ radius: isTh ? 7 : 7.5 }));
+            marker.on('click', () => showInfoCard(item, 'point'));
+          } else {
+            marker.on('mouseover', () => {
+              if (!state.quizAnswered) marker.setStyle({ radius: 10, fillColor: '#0F766E' });
+            });
+            marker.on('mouseout', () => {
+              if (!state.quizAnswered) marker.setStyle({ radius: isTh ? 7 : 7.5, fillColor: '#13294B' });
+            });
+            marker.on('click', () => handleQuizPointClick(item));
+          }
+
+          markerMap.set(item.id, marker);
+        });
+      }
+    }
+
+    /* =========================================================================
+       6. เครื่องมือโหมดสำรวจ (Explore Filters, Search, Labels, Info Card)
+       ========================================================================= */
+    function renderExploreFilters() {
+      const container = document.getElementById('explore-filters');
+      if (!container) return;
+
+      const groups = state.scope === 'thailand'
+        ? ['ทั้งหมด', ...Object.keys(TH_REGIONS)]
+        : ['ทั้งหมด', ...Object.keys(WORLD_CONTINENTS)];
+
+      container.innerHTML = groups.map(g => {
+        const active = state.exploreFilter === g;
+        const label = g === 'ตะวันออกเฉียงเหนือ' ? 'อีสาน' : g;
+        const colorDot = g !== 'ทั้งหมด'
+          ? `<span class="w-2 h-2 rounded-full inline-block shrink-0" style="background:${state.scope === 'thailand' ? TH_REGIONS[g].color : WORLD_CONTINENTS[g].color}"></span>`
+          : '';
+        return `
+          <button onclick="setExploreFilter('${g}')" class="px-2.5 py-1 rounded-lg text-[11px] font-heading font-medium whitespace-nowrap transition-all flex items-center gap-1 border ${
+            active
+              ? 'bg-atlas-navy text-white border-atlas-navy shadow-sm'
+              : 'bg-white text-slate-600 border-atlas-border hover:bg-atlas-sand'
+          }">
+            ${colorDot}<span>${label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function setExploreFilter(group) {
+      state.exploreFilter = group;
+      renderExploreFilters();
+      renderMapData();
+    }
+
+    function toggleLabels() {
+      state.showLabels = !state.showLabels;
+      const btn = document.getElementById('btn-toggle-labels');
+      btn.textContent = state.showLabels ? '🏷️ ป้ายชื่อ: เปิด' : '🏷️ ป้ายชื่อ: ปิด';
+      btn.className = state.showLabels
+        ? 'px-2 py-1 rounded-lg text-[11px] font-heading font-medium border border-atlas-teal/40 bg-atlas-teal/10 text-atlas-teal transition-colors'
+        : 'px-2 py-1 rounded-lg text-[11px] font-heading font-medium border border-atlas-border bg-white hover:bg-atlas-sand text-atlas-navy transition-colors';
+      renderMapData();
+    }
+
+    function toggleRiversLayer() {
+      state.showRivers = !state.showRivers;
+      const btn = document.getElementById('btn-toggle-rivers');
+      btn.textContent = state.showRivers ? '〰️ แม่น้ำ: เปิด' : '〰️ แม่น้ำ: ปิด';
+      btn.className = state.showRivers
+        ? 'px-2 py-1 rounded-lg text-[11px] font-heading font-medium border border-atlas-teal/40 bg-atlas-teal/10 text-atlas-teal transition-colors'
+        : 'px-2 py-1 rounded-lg text-[11px] font-heading font-medium border border-atlas-border bg-white hover:bg-atlas-sand text-atlas-navy transition-colors';
+      renderMapData();
+    }
+
+    function handleExploreSearch() {
+      const q = document.getElementById('explore-search').value.trim().toLowerCase();
+      const box = document.getElementById('search-results');
+      if (!q) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const isTh = state.scope === 'thailand';
+      const points = isTh ? THAILAND_PROVINCES : WORLD_COUNTRIES;
+      const rivers = isTh ? THAILAND_RIVERS : WORLD_RIVERS;
+
+      const matchedPoints = points.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        p.en.toLowerCase().includes(q) ||
+        (p.capital && p.capital.toLowerCase().includes(q))
+      ).slice(0, 6);
+
+      const matchedRivers = rivers.filter(r =>
+        r.name.toLowerCase().includes(q) ||
+        r.en.toLowerCase().includes(q)
+      ).slice(0, 4);
+
+      if (matchedPoints.length === 0 && matchedRivers.length === 0) {
+        box.innerHTML = `<div class="p-2.5 text-slate-400 text-center">ไม่พบสถานที่ที่ค้นหา</div>`;
+        box.classList.remove('hidden');
+        return;
+      }
+
+      box.innerHTML = [
+        ...matchedPoints.map(p => `
+          <button onclick="focusExploreItem('${p.id}', 'point')" class="w-full text-left px-3 py-2 hover:bg-atlas-sand/60 flex items-center justify-between gap-2">
+            <span class="font-heading font-semibold text-atlas-navy">📍 ${p.name}</span>
+            <span class="text-[11px] text-slate-500">${p.capital ? p.capital : 'ภาค' + p.region}</span>
+          </button>
+        `),
+        ...matchedRivers.map(r => `
+          <button onclick="focusExploreItem('${r.id}', 'river')" class="w-full text-left px-3 py-2 hover:bg-atlas-sand/60 flex items-center justify-between gap-2">
+            <span class="font-heading font-semibold text-sky-700">〰️ ${r.name}</span>
+            <span class="text-[11px] text-slate-500">${r.length}</span>
+          </button>
+        `)
+      ].join('');
+      box.classList.remove('hidden');
+    }
+
+    function focusExploreItem(id, type) {
+      const isTh = state.scope === 'thailand';
+      document.getElementById('search-results').classList.add('hidden');
+      document.getElementById('explore-search').value = '';
+
+      if (type === 'point') {
+        const list = isTh ? THAILAND_PROVINCES : WORLD_COUNTRIES;
+        const item = list.find(p => p.id === id);
+        if (!item) return;
+        safeFlyTo(map, [item.lat, item.lng], isTh ? 8 : 5, 0.6);
+        showInfoCard(item, 'point');
+      } else {
+        const list = isTh ? THAILAND_RIVERS : WORLD_RIVERS;
+        const river = list.find(r => r.id === id);
+        if (!river) return;
+        if (!state.showRivers) toggleRiversLayer();
+        map.fitBounds(river.coords, { padding: [60, 60], maxZoom: isTh ? 8 : 5 });
+        showInfoCard(river, 'river');
+      }
+    }
+
+    function showInfoCard(item, type) {
+      const card = document.getElementById('info-card');
+      const isTh = state.scope === 'thailand';
+
+      if (type === 'point') {
+        document.getElementById('info-badge').textContent = isTh ? `ภาค${item.region}` : `ทวีป${item.continent}`;
+        document.getElementById('info-title').textContent = item.name;
+        document.getElementById('info-subtitle').textContent = isTh
+          ? item.en
+          : `${item.en} • เมืองหลวง: ${item.capital}`;
+        document.getElementById('info-fact').textContent = item.fact;
+      } else {
+        document.getElementById('info-badge').textContent = `แม่น้ำสายสำคัญ • ยาว ${item.length}`;
+        document.getElementById('info-title').textContent = item.name;
+        document.getElementById('info-subtitle').textContent = `${item.en} (${item.region ? 'ภาค' + item.region : 'ทวีป' + item.continent})`;
+        document.getElementById('info-fact').textContent = item.fact;
+      }
+
+      card.classList.remove('hidden');
+    }
+
+    function closeInfoCard() {
+      document.getElementById('info-card').classList.add('hidden');
+    }
+
+    /* =========================================================================
+       7. Modal เลือกโหมดเกมทายแผนที่ (Quiz Mode Selector)
+       ========================================================================= */
+    function openModeModal() {
+      const isTh = state.scope === 'thailand';
+      document.getElementById('mode-modal-scope-text').textContent = isTh
+        ? 'ขอบเขตปัจจุบัน: ประเทศไทย (77 จังหวัด & 13 แม่น้ำ)'
+        : 'ขอบเขตปัจจุบัน: แผนที่โลก (42 ประเทศ & 10 แม่น้ำ)';
+
+      const modes = QUIZ_MODES_META[state.scope];
+      if (!modes.some(m => m.id === state.selectedQuizMode)) {
+        state.selectedQuizMode = modes[0].id;
+      }
+
+      // สร้างตัวเลือกกรองภูมิภาค/ทวีป
+      const filterSelect = document.getElementById('quiz-filter-select');
+      const filterOptions = isTh
+        ? ['ทั้งหมด', ...Object.keys(TH_REGIONS)]
+        : ['ทั้งหมด', ...Object.keys(WORLD_CONTINENTS)];
+      filterSelect.innerHTML = filterOptions.map(opt =>
+        `<option value="${opt}">${opt === 'ทั้งหมด' ? 'ทั้งหมด (ทุกพื้นที่)' : (isTh ? 'ภาค' + opt : 'ทวีป' + opt)}</option>`
+      ).join('');
+
+      renderModeModalList();
+      selectQuizMode(state.selectedQuizMode);
+      selectQuizCount(state.selectedQuizCount);
+
+      const modal = document.getElementById('mode-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModeModal() {
+      const modal = document.getElementById('mode-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (document.getElementById('satellite-view').classList.contains('hidden')) {
+        updateMainNavStyles(state.appMode === 'quiz' ? 'quiz' : 'explore');
+      }
+    }
+
+    function renderModeModalList() {
+      const modes = QUIZ_MODES_META[state.scope];
+      const list = document.getElementById('quiz-mode-list');
+      list.innerHTML = modes.map(m => `
+        <button type="button" id="mode-card-${m.id}" onclick="selectQuizMode('${m.id}')" class="p-3 rounded-xl border-2 text-left transition-all flex items-start gap-2.5 bg-white">
+          <span class="text-xl shrink-0">${m.icon}</span>
+          <div>
+            <div class="font-heading font-bold text-xs sm:text-sm text-atlas-navy leading-tight">${m.name}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${m.desc}</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function selectQuizMode(modeId) {
+      state.selectedQuizMode = modeId;
+      const modes = QUIZ_MODES_META[state.scope];
+      const meta = modes.find(m => m.id === modeId) || modes[0];
+
+      modes.forEach(m => {
+        const el = document.getElementById(`mode-card-${m.id}`);
+        if (!el) return;
+        if (m.id === meta.id) {
+          el.className = 'p-3 rounded-xl border-2 border-atlas-teal bg-atlas-teal/5 text-left transition-all flex items-start gap-2.5 shadow-sm';
+        } else {
+          el.className = 'p-3 rounded-xl border border-atlas-border bg-white hover:bg-atlas-sand/50 text-left transition-all flex items-start gap-2.5';
+        }
+      });
+
+      document.getElementById('quiz-filter-wrap').classList.toggle('hidden', !meta.hasFilter);
+      document.getElementById('quiz-count-wrap').classList.toggle('hidden', !meta.hasCount);
+      document.getElementById('quiz-settings-box').classList.toggle('hidden', !meta.hasFilter && !meta.hasCount);
+    }
+
+    function selectQuizCount(count) {
+      state.selectedQuizCount = count;
+      [10, 20, 999].forEach(c => {
+        const btn = document.getElementById(`qcount-${c}`);
+        if (!btn) return;
+        if (c === count) {
+          btn.className = 'py-1.5 rounded-lg text-xs font-heading font-bold border-2 border-atlas-teal bg-atlas-teal text-white shadow-sm';
+        } else {
+          btn.className = 'py-1.5 rounded-lg text-xs font-heading font-semibold border border-atlas-border bg-atlas-paper text-atlas-navy hover:bg-atlas-sand';
+        }
+      });
+    }
+
+    // สลับ 3 โหมดหลักบนแถบนำทางด้านบน
+    function switchMainView(view) {
+      const satView = document.getElementById('satellite-view');
+      const scopeSwitcher = document.getElementById('scope-switcher');
+
+      if (view === 'satellite') {
+        stopQuizTimer();
+        satView.classList.remove('hidden');
+        scopeSwitcher.classList.add('hidden');
+        updateMainNavStyles('satellite');
+        backToSatLobby();
+      } else {
+        satView.classList.add('hidden');
+        scopeSwitcher.classList.remove('hidden');
+        setTimeout(() => map.invalidateSize(), 80);
+
+        if (view === 'explore') {
+          updateMainNavStyles('explore');
+          startExploreMode();
+        } else if (view === 'quiz') {
+          updateMainNavStyles('quiz');
+          openModeModal();
+        }
+      }
+    }
+
+    function updateMainNavStyles(active) {
+      ['explore', 'quiz', 'satellite'].forEach(key => {
+        const btn = document.getElementById(`nav-${key}`);
+        if (!btn) return;
+        if (key === active) {
+          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap bg-atlas-gold text-atlas-navy shadow';
+        } else {
+          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap text-atlas-sand hover:bg-white/10';
+        }
+      });
+    }
+
+    function startExploreMode() {
+      closeModeModal();
+      stopQuizTimer();
+      feedbackLayerGroup.clearLayers();
+      state.appMode = 'explore';
+      updateMainNavStyles('explore');
+      document.getElementById('quiz-hud').classList.add('hidden');
+      document.getElementById('explore-panel').classList.remove('hidden');
+      renderMapData();
+      resetMapView();
+    }
+
+    function exitQuizToExplore() {
+      startExploreMode();
+      showToast('กลับสู่โหมดสำรวจเรียนรู้แล้ว');
+    }
+
+    /* =========================================================================
+       8. กลไกเกมทายตำแหน่ง (Interactive Quiz Engine)
+       ========================================================================= */
+    function shuffleArray(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    // สูตร Haversine คำนวณระยะห่างเป็นกิโลเมตร
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function launchSelectedQuiz() {
+      closeModeModal();
+      closeInfoCard();
+
+      const mode = state.selectedQuizMode;
+      const filterVal = document.getElementById('quiz-filter-select').value;
+      let pool = [];
+
+      if (mode === 'th-province' || mode === 'th-region') {
+        pool = THAILAND_PROVINCES.filter(p => mode === 'th-region' || filterVal === 'ทั้งหมด' || p.region === filterVal);
+      } else if (mode === 'th-river') {
+        pool = [...THAILAND_RIVERS];
+      } else if (mode === 'w-country' || mode === 'w-capital' || mode === 'w-continent') {
+        pool = WORLD_COUNTRIES.filter(c => mode === 'w-continent' || filterVal === 'ทั้งหมด' || c.continent === filterVal);
+      } else if (mode === 'w-river') {
+        pool = [...WORLD_RIVERS];
+      }
+
+      pool = shuffleArray(pool);
+      if (mode !== 'th-river' && mode !== 'w-river' && state.selectedQuizCount < pool.length) {
+        pool = pool.slice(0, state.selectedQuizCount);
+      }
+
+      state.appMode = 'quiz';
+      updateMainNavStyles('quiz');
+      state.quizQueue = pool;
+      state.quizIndex = 0;
+      state.quizScore = 0;
+      state.quizCorrectCount = 0;
+      state.quizStreak = 0;
+      state.quizMaxStreak = 0;
+      state.quizSeconds = 0;
+
+      document.getElementById('explore-panel').classList.add('hidden');
+      document.getElementById('quiz-hud').classList.remove('hidden');
+
+      const meta = QUIZ_MODES_META[state.scope].find(m => m.id === mode);
+      document.getElementById('hud-mode-badge').textContent = meta.name;
+
+      renderMapData();
+      resetMapView();
+      startQuizTimer();
+      loadCurrentQuestion();
+    }
+
+    function startQuizTimer() {
+      stopQuizTimer();
+      state.quizTimerInterval = setInterval(() => {
+        state.quizSeconds++;
+        const m = String(Math.floor(state.quizSeconds / 60)).padStart(2, '0');
+        const s = String(state.quizSeconds % 60).padStart(2, '0');
+        document.getElementById('hud-timer').textContent = `⏱️ ${m}:${s}`;
+      }, 1000);
+    }
+
+    function stopQuizTimer() {
+      if (state.quizTimerInterval) {
+        clearInterval(state.quizTimerInterval);
+        state.quizTimerInterval = null;
+      }
+    }
+
+    function loadCurrentQuestion() {
+      state.quizAnswered = false;
+      state.quizHintUsed = false;
+      feedbackLayerGroup.clearLayers();
+
+      // รีเซ็ตสีหมุด/แม่น้ำ
+      markerMap.forEach(m => m.setStyle({ fillColor: '#13294B', radius: state.scope === 'thailand' ? 7 : 7.5 }));
+      riverMap.forEach(r => r.visibleLine.setStyle({ color: '#0284C7', weight: 4.5 }));
+
+      const q = state.quizQueue[state.quizIndex];
+      const mode = state.selectedQuizMode;
+
+      document.getElementById('hud-progress').textContent = `ข้อ ${state.quizIndex + 1} / ${state.quizQueue.length}`;
+      document.getElementById('hud-score').textContent = `คะแนน: ${state.quizScore}`;
+      document.getElementById('hud-streak').textContent = `🔥 ${state.quizStreak}`;
+      document.getElementById('hud-feedback').classList.add('hidden');
+      document.getElementById('hud-hint-box').classList.add('hidden');
+      document.getElementById('btn-hint').disabled = false;
+      document.getElementById('btn-hint').classList.remove('opacity-40');
+
+      const choiceBox = document.getElementById('hud-choice-buttons');
+      choiceBox.classList.add('hidden');
+
+      if (mode === 'th-province') {
+        document.getElementById('hud-prompt-sub').textContent = 'คลิกตำแหน่งจังหวัดบนแผนที่:';
+        document.getElementById('hud-prompt-main').textContent = `จังหวัด${q.name}`;
+      } else if (mode === 'th-river') {
+        document.getElementById('hud-prompt-sub').textContent = 'คลิกเส้นแม่น้ำบนแผนที่:';
+        document.getElementById('hud-prompt-main').textContent = q.name;
+      } else if (mode === 'w-country') {
+        document.getElementById('hud-prompt-sub').textContent = 'คลิกตำแหน่งประเทศบนแผนที่โลก:';
+        document.getElementById('hud-prompt-main').textContent = `${q.name} (${q.en})`;
+      } else if (mode === 'w-capital') {
+        document.getElementById('hud-prompt-sub').textContent = 'เมืองหลวงนี้ตั้งอยู่ที่ประเทศใด? (คลิกบนแผนที่)';
+        document.getElementById('hud-prompt-main').textContent = `กรุง${q.capital}`;
+      } else if (mode === 'w-river') {
+        document.getElementById('hud-prompt-sub').textContent = 'คลิกเส้นแม่น้ำสำคัญของโลก:';
+        document.getElementById('hud-prompt-main').textContent = `${q.name} (${q.en})`;
+      } else if (mode === 'th-region' || mode === 'w-continent') {
+        // แสดงหมุดเป้าหมายบนแผนที่และปุ่มให้เลือกภูมิภาค/ทวีป
+        const isTh = mode === 'th-region';
+        document.getElementById('hud-prompt-sub').textContent = isTh ? 'จังหวัดที่ปักหมุดนี้อยู่ในภูมิภาคใด?' : 'ประเทศที่ปักหมุดนี้อยู่ในทวีปใด?';
+        document.getElementById('hud-prompt-main').textContent = isTh ? `จังหวัด${q.name}` : q.name;
+
+        L.circleMarker([q.lat, q.lng], {
+          radius: 11, fillColor: '#D97706', color: '#FFFFFF', weight: 3, fillOpacity: 1
+        }).addTo(feedbackLayerGroup);
+        safeFlyTo(map, [q.lat, q.lng], isTh ? 7 : 4, 0.5);
+
+        const choices = isTh ? Object.keys(TH_REGIONS) : Object.keys(WORLD_CONTINENTS);
+        choiceBox.innerHTML = choices.map(c => `
+          <button onclick="handleQuizChoiceClick('${c}')" class="py-2 px-3 rounded-xl bg-white hover:bg-atlas-sand border border-atlas-border font-heading font-semibold text-xs text-atlas-navy transition-all shadow-sm">
+            ${c === 'ตะวันออกเฉียงเหนือ' ? 'ภาคอีสาน (ตะวันออกเฉียงเหนือ)' : c}
+          </button>
+        `).join('');
+        choiceBox.classList.remove('hidden');
+      }
+    }
+
+    function handleQuizPointClick(clickedItem) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+
+      const target = state.quizQueue[state.quizIndex];
+      const isCorrect = clickedItem.id === target.id;
+
+      const targetMarker = markerMap.get(target.id);
+      const clickedMarker = markerMap.get(clickedItem.id);
+
+      if (isCorrect) {
+        if (targetMarker) targetMarker.setStyle({ fillColor: '#16A34A', radius: 11 });
+        processCorrectAnswer(`ถูกต้อง! ${target.name}${target.capital ? ` (เมืองหลวง: ${target.capital})` : ''} — ${target.fact}`);
+      } else {
+        if (clickedMarker) clickedMarker.setStyle({ fillColor: '#DC2626', radius: 10 });
+        if (targetMarker) targetMarker.setStyle({ fillColor: '#16A34A', radius: 11 });
+
+        // วาดเส้นประเชื่อมจากจุดที่คลิกไปยังจุดที่ถูกต้อง
+        const dist = haversineKm(clickedItem.lat, clickedItem.lng, target.lat, target.lng);
+        L.polyline([[clickedItem.lat, clickedItem.lng], [target.lat, target.lng]], {
+          color: '#DC2626', weight: 2.5, dashArray: '6, 6'
+        }).addTo(feedbackLayerGroup);
+
+        map.fitBounds([[clickedItem.lat, clickedItem.lng], [target.lat, target.lng]], { padding: [90, 90], maxZoom: 8 });
+        processWrongAnswer(`คุณคลิกที่ "${clickedItem.name}" (ห่างจาก ${target.name} ประมาณ ${dist.toLocaleString()} กม.) • ${target.fact}`);
+      }
+    }
+
+    function handleQuizRiverClick(clickedRiver, clickLatLng) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+
+      const target = state.quizQueue[state.quizIndex];
+      const isCorrect = clickedRiver.id === target.id;
+
+      const targetObj = riverMap.get(target.id);
+      const clickedObj = riverMap.get(clickedRiver.id);
+
+      if (isCorrect) {
+        if (targetObj) targetObj.visibleLine.setStyle({ color: '#16A34A', weight: 7 });
+        processCorrectAnswer(`ถูกต้อง! ${target.name} (ยาว ${target.length}) — ${target.fact}`);
+      } else {
+        if (clickedObj) clickedObj.visibleLine.setStyle({ color: '#DC2626', weight: 6 });
+        if (targetObj) targetObj.visibleLine.setStyle({ color: '#16A34A', weight: 7 });
+
+        const targetMid = target.coords[Math.floor(target.coords.length / 2)];
+        const dist = haversineKm(clickLatLng.lat, clickLatLng.lng, targetMid[0], targetMid[1]);
+        L.polyline([[clickLatLng.lat, clickLatLng.lng], targetMid], {
+          color: '#DC2626', weight: 2.5, dashArray: '6, 6'
+        }).addTo(feedbackLayerGroup);
+
+        processWrongAnswer(`คุณคลิกที่ "${clickedRiver.name}" (ห่างจาก ${target.name} ราว ${dist.toLocaleString()} กม.) • ${target.fact}`);
+      }
+    }
+
+    function handleQuizChoiceClick(chosenGroup) {
+      if (state.quizAnswered) return;
+      state.quizAnswered = true;
+
+      const target = state.quizQueue[state.quizIndex];
+      const correctGroup = state.selectedQuizMode === 'th-region' ? target.region : target.continent;
+      const isCorrect = chosenGroup === correctGroup;
+
+      if (isCorrect) {
+        processCorrectAnswer(`ถูกต้อง! ${target.name} อยู่ใน${state.selectedQuizMode === 'th-region' ? 'ภาค' : 'ทวีป'}${correctGroup}`);
+      } else {
+        processWrongAnswer(`ยังไม่ถูก! ${target.name} อยู่ใน${state.selectedQuizMode === 'th-region' ? 'ภาค' : 'ทวีป'}${correctGroup} • ${target.fact}`);
+      }
+    }
+
+    function processCorrectAnswer(msg) {
+      playSound('correct');
+      state.quizCorrectCount++;
+      state.quizStreak++;
+      if (state.quizStreak > state.quizMaxStreak) state.quizMaxStreak = state.quizStreak;
+
+      const basePts = state.quizHintUsed ? 70 : 100;
+      const streakBonus = Math.min(state.quizStreak - 1, 5) * 10;
+      const gained = basePts + streakBonus;
+      state.quizScore += gained;
+
+      document.getElementById('hud-score').textContent = `คะแนน: ${state.quizScore}`;
+      document.getElementById('hud-streak').textContent = `🔥 ${state.quizStreak}`;
+
+      showQuizFeedback(true, `✅ +${gained} คะแนน! ${msg}`);
+    }
+
+    function processWrongAnswer(msg) {
+      playSound('wrong');
+      state.quizStreak = 0;
+      document.getElementById('hud-streak').textContent = `🔥 0`;
+      showQuizFeedback(false, `❌ ${msg}`);
+    }
+
+    function showQuizFeedback(isCorrect, text) {
+      const box = document.getElementById('hud-feedback');
+      box.className = isCorrect
+        ? 'mt-2.5 p-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-2 animate-pop bg-emerald-50 border border-emerald-300 text-emerald-900'
+        : 'mt-2.5 p-2.5 rounded-xl text-xs sm:text-sm flex items-center justify-between gap-2 animate-pop bg-red-50 border border-red-300 text-red-900';
+      document.getElementById('hud-feedback-text').textContent = text;
+      document.getElementById('btn-next-q').textContent =
+        state.quizIndex + 1 === state.quizQueue.length ? 'ดูสรุปผล 🏆' : 'ข้อถัดไป →';
+      box.classList.remove('hidden');
+    }
+
+    function useHint() {
+      if (state.quizAnswered || state.quizHintUsed) return;
+      state.quizHintUsed = true;
+      document.getElementById('btn-hint').disabled = true;
+      document.getElementById('btn-hint').classList.add('opacity-40');
+
+      const q = state.quizQueue[state.quizIndex];
+      const mode = state.selectedQuizMode;
+      const hintBox = document.getElementById('hud-hint-box');
+
+      if (mode === 'th-province') {
+        hintBox.textContent = `💡 คำใบ้: อยู่ในภาค${q.region} (${q.fact.slice(0, 55)}...)`;
+        safeFlyTo(map, [q.lat, q.lng], 7, 0.6);
+      } else if (mode === 'th-river' || mode === 'w-river') {
+        const mid = q.coords[Math.floor(q.coords.length / 2)];
+        hintBox.textContent = `💡 คำใบ้: อยู่ใน${q.region ? 'ภาค' + q.region : 'ทวีป' + q.continent} ความยาวราว ${q.length}`;
+        safeFlyTo(map, mid, mode === 'th-river' ? 7 : 4, 0.6);
+      } else if (mode === 'w-country' || mode === 'w-capital') {
+        hintBox.textContent = `💡 คำใบ้: อยู่ในทวีป${q.continent}`;
+        safeFlyTo(map, [q.lat, q.lng], 4, 0.6);
+      } else {
+        hintBox.textContent = `💡 คำใบ้: ${q.fact}`;
+      }
+      hintBox.classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+      if (state.quizIndex + 1 < state.quizQueue.length) {
+        state.quizIndex++;
+        loadCurrentQuestion();
+      } else {
+        finishQuiz();
+      }
+    }
+
+    function finishQuiz() {
+      stopQuizTimer();
+      playSound('finish');
+
+      const total = state.quizQueue.length;
+      const acc = Math.round((state.quizCorrectCount / total) * 100);
+      const modeId = state.selectedQuizMode;
+
+      // อัปเดตสถิติใน localStorage
+      stats.totalGames++;
+      stats.totalScore += state.quizScore;
+      if (!stats.modes[modeId]) {
+        stats.modes[modeId] = { bestScore: 0, bestAcc: 0, bestStreak: 0, plays: 0 };
+      }
+      const mStat = stats.modes[modeId];
+      const isNewRecord = state.quizScore > mStat.bestScore;
+      mStat.plays++;
+      if (state.quizScore > mStat.bestScore) mStat.bestScore = state.quizScore;
+      if (acc > mStat.bestAcc) mStat.bestAcc = acc;
+      if (state.quizMaxStreak > mStat.bestStreak) mStat.bestStreak = state.quizMaxStreak;
+      saveStats();
+
+      // แสดง Modal สรุปผล
+      const rank = getExplorerRank(stats.totalScore);
+      const meta = QUIZ_MODES_META[state.scope].find(m => m.id === modeId);
+
+      document.getElementById('res-icon').textContent = acc >= 80 ? '🏆' : (acc >= 50 ? '🎖️' : '🧭');
+      document.getElementById('res-rank-badge').textContent = `${rank.icon} ${rank.title}`;
+      document.getElementById('res-mode-name').textContent = `${meta.name} (${state.quizCorrectCount}/${total} ข้อ)`;
+      document.getElementById('res-score').textContent = state.quizScore.toLocaleString();
+      document.getElementById('res-accuracy').textContent = `${acc}%`;
+      document.getElementById('res-streak').textContent = state.quizMaxStreak;
+      document.getElementById('res-new-record').classList.toggle('hidden', !isNewRecord);
+
+      const modal = document.getElementById('result-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResultModal() {
+      const modal = document.getElementById('result-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /* =========================================================================
+       9. ระบบสถิติและระดับนักสำรวจ (Statistics Modal)
+       ========================================================================= */
+    function getExplorerRank(totalScore) {
+      if (totalScore >= 8000) return { title: 'ปรมาจารย์ภูมิศาสตร์', icon: '👑' };
+      if (totalScore >= 3500) return { title: 'นักทำแผนที่มืออาชีพ', icon: '🗺️' };
+      if (totalScore >= 1200) return { title: 'นักสำรวจภูมิประเทศ', icon: '🧭' };
+      return { title: 'นักเดินทางฝึกหัด', icon: '🎒' };
+    }
+
+    function openStatsModal() {
+      const rank = getExplorerRank(stats.totalScore);
+      document.getElementById('stat-rank-icon').textContent = rank.icon;
+      document.getElementById('stat-rank-title').textContent = rank.title;
+      document.getElementById('stat-total-summary').textContent =
+        `เล่นทั้งหมด ${stats.totalGames} ครั้ง • คะแนนสะสมรวม ${stats.totalScore.toLocaleString()}`;
+
+      const allModes = [...QUIZ_MODES_META.thailand, ...QUIZ_MODES_META.world, ...QUIZ_MODES_META.satellite];
+      const grid = document.getElementById('stats-modes-grid');
+      grid.innerHTML = allModes.map(m => {
+        const s = stats.modes[m.id] || { bestScore: 0, bestAcc: 0, bestStreak: 0, plays: 0 };
+        return `
+          <div class="bg-white rounded-xl border border-atlas-border p-3.5 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-heading font-bold text-sm text-atlas-navy">${m.icon} ${m.name}</span>
+              <span class="text-[11px] text-slate-400 font-heading">เล่น ${s.plays} ครั้ง</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center bg-atlas-cream rounded-lg p-2">
+              <div>
+                <div class="text-[10px] text-slate-500 font-heading">คะแนนสูงสุด</div>
+                <div class="font-heading font-bold text-sm text-atlas-teal">${s.bestScore.toLocaleString()}</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-slate-500 font-heading">แม่นยำสูงสุด</div>
+                <div class="font-heading font-bold text-sm text-atlas-navy">${s.bestAcc}%</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-slate-500 font-heading">คอมโบสูงสุด</div>
+                <div class="font-heading font-bold text-sm text-amber-600">🔥 ${s.bestStreak}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const modal = document.getElementById('stats-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeStatsModal() {
+      const modal = document.getElementById('stats-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openResetConfirm() {
+      const modal = document.getElementById('reset-confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeResetConfirm() {
+      const modal = document.getElementById('reset-confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmResetStats() {
+      stats = getDefaultStats();
+      saveStats();
+      closeResetConfirm();
+      openStatsModal();
+      showToast('รีเซ็ตสถิติทั้งหมดเรียบร้อยแล้ว');
+    }
+
+    /* =========================================================================
+       10. โหมดที่ 3: เกมทายสถานที่จากภาพดาวเทียม Google Maps ประเทศไทย
+       ========================================================================= */
+    const SAT_PROVIDERS = [
+      { id: 'google', label: '🛰️ Google', url: 'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', attr: '&copy; Google Satellite' },
+      { id: 'esri', label: '🛰️ Esri', url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', attr: '&copy; Esri World Imagery' }
+    ];
+
+    let satState = {
+      mode: 'choice',          // 'choice' | 'pin'
+      providerIdx: 0,
+      tileErrorCount: 0,
+      rounds: [],
+      roundIdx: 0,
+      score: 0,
+      hintStep: 0,             // 0, 1, 2
+      answered: false,
+      userPinLatLng: null,
+      history: []              // { loc, pts, distKm, userLatLng }
+    };
+
+    let satMap = null, satTileLayer = null;
+    let satGuessMap = null, satGuessLayer = null;
+    let satSummaryMap = null, satSummaryLayer = null;
+
+    function backToSatLobby() {
+      document.getElementById('sat-lobby').classList.remove('hidden');
+      document.getElementById('sat-game').classList.add('hidden');
+      document.getElementById('sat-summary').classList.add('hidden');
+
+      const bestChoice = stats.modes['sat-choice']?.bestScore || 0;
+      const bestPin = stats.modes['sat-pin']?.bestScore || 0;
+      document.getElementById('sat-best-choice').textContent = `สถิติสูงสุด: ${bestChoice.toLocaleString()} คะแนน`;
+      document.getElementById('sat-best-pin').textContent = `สถิติสูงสุด: ${bestPin.toLocaleString()} คะแนน`;
+    }
+
+    function startSatelliteGame(mode) {
+      satState.mode = mode;
+      satState.rounds = shuffleArray(SATELLITE_LOCATIONS).slice(0, 5);
+      satState.roundIdx = 0;
+      satState.score = 0;
+      satState.history = [];
+      satState.tileErrorCount = 0;
+
+      document.getElementById('sat-lobby').classList.add('hidden');
+      document.getElementById('sat-summary').classList.add('hidden');
+      document.getElementById('sat-game').classList.remove('hidden');
+
+      document.getElementById('sat-mode-badge').textContent = mode === 'choice' ? '4 ตัวเลือก (ประถม)' : 'ปักหมุด GeoGuessr (มัธยม)';
+      document.getElementById('sat-choice-panel').classList.toggle('hidden', mode !== 'choice');
+      document.getElementById('sat-pin-panel').classList.toggle('hidden', mode !== 'pin');
+      document.getElementById('btn-mobile-guess-toggle').classList.toggle('hidden', mode !== 'pin');
+
+      initSatMaps();
+      loadSatRound();
+    }
+
+    function replaySatelliteGame() {
+      startSatelliteGame(satState.mode);
+    }
+
+    function initSatMaps() {
+      // 1. แผนที่ดาวเทียม Google Maps / Esri
+      if (!satMap) {
+        satMap = L.map('sat-map', {
+          center: [13.75, 100.49],
+          zoom: 14,
+          zoomControl: true
+        });
+        satMap.on('zoomend', updateSatZoomMask);
+        applySatProvider(satState.providerIdx);
+      }
+
+      // 2. แผนที่ประเทศไทยสำหรับปักหมุด (โหมดมัธยม)
+      if (!satGuessMap) {
+        satGuessMap = L.map('sat-guess-map', {
+          center: [13.2, 101.0],
+          zoom: 5.5,
+          minZoom: 4,
+          maxZoom: 12,
+          zoomControl: true
+        });
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; CARTO'
+        }).addTo(satGuessMap);
+        satGuessLayer = L.layerGroup().addTo(satGuessMap);
+
+        satGuessMap.on('click', (e) => {
+          if (satState.answered || satState.mode !== 'pin') return;
+          satState.userPinLatLng = e.latlng;
+          satGuessLayer.clearLayers();
+          L.circleMarker(e.latlng, {
+            radius: 9, fillColor: '#C84B31', color: '#FFFFFF', weight: 3, fillOpacity: 1
+          }).addTo(satGuessLayer);
+          document.getElementById('sat-pin-status').textContent = `วางหมุดแล้ว (${e.latlng.lat.toFixed(2)}°N, ${e.latlng.lng.toFixed(2)}°E)`;
+          document.getElementById('btn-confirm-pin').disabled = false;
+        });
+      }
+
+      setTimeout(() => {
+        if (satMap) satMap.invalidateSize();
+        if (satGuessMap) satGuessMap.invalidateSize();
+      }, 120);
+    }
+
+    function applySatProvider(idx) {
+      satState.providerIdx = idx;
+      satState.tileErrorCount = 0;
+      const prov = SAT_PROVIDERS[idx];
+      document.getElementById('btn-sat-provider').textContent = prov.label;
+
+      if (satTileLayer) satMap.removeLayer(satTileLayer);
+      satTileLayer = L.tileLayer(prov.url, { attribution: prov.attr, maxZoom: 18 }).addTo(satMap);
+
+      // Auto-fallback ไป Esri หาก Google Tile โหลดไม่ได้
+      satTileLayer.on('tileerror', () => {
+        satState.tileErrorCount++;
+        if (satState.providerIdx === 0 && satState.tileErrorCount >= 4) {
+          applySatProvider(1);
+          showToast('สลับเป็นภาพดาวเทียม Esri World Imagery อัตโนมัติ');
+        }
+      });
+    }
+
+    function toggleSatProvider() {
+      const next = (satState.providerIdx + 1) % SAT_PROVIDERS.length;
+      applySatProvider(next);
+      showToast(`เปลี่ยนแหล่งภาพดาวเทียมเป็น ${SAT_PROVIDERS[next].label}`);
+    }
+
+    function updateSatZoomMask() {
+      if (!satMap) return;
+      document.getElementById('sat-coords-mask').textContent = `??.????°N, ???.????°E • Z${satMap.getZoom()}`;
+    }
+
+    function loadSatRound() {
+      const loc = satState.rounds[satState.roundIdx];
+      satState.answered = false;
+      satState.hintStep = 0;
+      satState.userPinLatLng = null;
+
+      document.getElementById('sat-round-text').textContent = `รอบ ${satState.roundIdx + 1} / ${satState.rounds.length}`;
+      document.getElementById('sat-score-text').textContent = `คะแนน: ${satState.score.toLocaleString()}`;
+      document.getElementById('sat-result-card').classList.add('hidden');
+      document.getElementById('sat-hint-display').classList.add('hidden');
+      document.getElementById('sat-hint-display').innerHTML = '';
+
+      const hintBtn = document.getElementById('btn-sat-hint');
+      hintBtn.disabled = false;
+      hintBtn.classList.remove('opacity-50');
+      document.getElementById('btn-sat-hint-text').textContent = 'ขอคำใบ้ (ขั้นที่ 1/2)';
+
+      // ตั้งค่าขอบเขตการเลื่อน (รัศมี ~4 กม.) และระดับการซูมไม่ให้ซูมออกเห็นทั้งประเทศ
+      const pad = 0.045;
+      const bounds = L.latLngBounds([loc.lat - pad, loc.lng - pad], [loc.lat + pad, loc.lng + pad]);
+      satMap.setMaxBounds(null);
+      satMap.setMinZoom(Math.max(10, loc.zoom - 2));
+      satMap.setMaxZoom(17);
+      satMap.setView([loc.lat, loc.lng], loc.zoom, { animate: false });
+      satMap.setMaxBounds(bounds);
+      updateSatZoomMask();
+
+      if (satState.mode === 'choice') {
+        renderSatChoices(loc);
+      } else {
+        satGuessLayer.clearLayers();
+        satGuessMap.setView([13.2, 101.0], 5.5, { animate: false });
+        document.getElementById('sat-pin-status').textContent = 'คลิกบนแผนที่ประเทศไทยเพื่อวางหมุด';
+        document.getElementById('btn-confirm-pin').disabled = true;
+      }
+
+      setTimeout(() => {
+        if (satMap) satMap.invalidateSize();
+        if (satGuessMap) satGuessMap.invalidateSize();
+      }, 100);
+    }
+
+    function resetSatCamera() {
+      const loc = satState.rounds[satState.roundIdx];
+      if (loc && satMap) safeFlyTo(satMap, [loc.lat, loc.lng], loc.zoom, 0.5);
+    }
+
+    function useSatHint() {
+      if (satState.answered || satState.hintStep >= 2) return;
+      const loc = satState.rounds[satState.roundIdx];
+      satState.hintStep++;
+
+      const box = document.getElementById('sat-hint-display');
+      box.classList.remove('hidden');
+
+      if (satState.hintStep === 1) {
+        box.innerHTML = `<p><strong>💡 คำใบ้ที่ 1:</strong> ${loc.hint1}</p>`;
+        document.getElementById('btn-sat-hint-text').textContent = 'ขอคำใบ้ (ขั้นที่ 2/2)';
+      } else {
+        box.innerHTML += `<p class="pt-1 border-t border-white/15"><strong>🔍 คำใบ้ที่ 2:</strong> ${loc.hint2}</p>`;
+        document.getElementById('btn-sat-hint').disabled = true;
+        document.getElementById('btn-sat-hint').classList.add('opacity-50');
+        document.getElementById('btn-sat-hint-text').textContent = 'ใช้คำใบ้ครบแล้ว';
+      }
+    }
+
+    function renderSatChoices(correctLoc) {
+      const distractors = shuffleArray(SATELLITE_LOCATIONS.filter(x => x.id !== correctLoc.id)).slice(0, 3);
+      const options = shuffleArray([correctLoc, ...distractors]);
+      const list = document.getElementById('sat-choice-list');
+
+      list.innerHTML = options.map((opt, idx) => `
+        <button id="sat-opt-${opt.id}" onclick="submitSatChoice('${opt.id}')" class="w-full text-left p-3.5 rounded-xl bg-white hover:bg-atlas-sand/60 border-2 border-atlas-border hover:border-atlas-teal transition-all flex items-center gap-3 shadow-sm">
+          <span class="w-7 h-7 rounded-lg bg-atlas-cream border border-atlas-border flex items-center justify-center font-heading font-bold text-xs text-atlas-navy shrink-0">${['ก', 'ข', 'ค', 'ง'][idx]}</span>
+          <div>
+            <div class="font-heading font-bold text-sm text-atlas-navy leading-snug">${opt.name}</div>
+            <div class="text-xs text-slate-500">จ.${opt.province}</div>
+          </div>
+        </button>
+      `).join('');
+    }
+
+    function submitSatChoice(chosenId) {
+      if (satState.answered) return;
+      satState.answered = true;
+
+      const loc = satState.rounds[satState.roundIdx];
+      const isCorrect = chosenId === loc.id;
+      const pts = isCorrect ? (satState.hintStep === 0 ? 120 : 100) : 0;
+
+      // ไฮไลต์ปุ่มถูก/ผิด
+      document.querySelectorAll('#sat-choice-list button').forEach(btn => {
+        btn.disabled = true;
+        if (btn.id === `sat-opt-${loc.id}`) {
+          btn.className = 'w-full text-left p-3.5 rounded-xl bg-emerald-50 border-2 border-emerald-500 flex items-center gap-3 shadow-sm';
+        } else if (btn.id === `sat-opt-${chosenId}` && !isCorrect) {
+          btn.className = 'w-full text-left p-3.5 rounded-xl bg-red-50 border-2 border-red-400 flex items-center gap-3 opacity-85';
+        } else {
+          btn.className = 'w-full text-left p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3 opacity-50';
+        }
+      });
+
+      if (isCorrect) playSound('correct');
+      else playSound('wrong');
+
+      satState.score += pts;
+      satState.history.push({ loc, pts, distKm: null, userLatLng: null });
+      showSatRoundResult(loc, isCorrect, pts, null);
+    }
+
+    function submitSatPin() {
+      if (satState.answered || !satState.userPinLatLng) return;
+      satState.answered = true;
+      document.getElementById('btn-confirm-pin').disabled = true;
+
+      const loc = satState.rounds[satState.roundIdx];
+      const u = satState.userPinLatLng;
+      const distKm = haversineKm(u.lat, u.lng, loc.lat, loc.lng);
+
+      // คำนวณคะแนนเต็ม 1,000 จากระยะห่างจริง (หัก 80 คะแนนต่อคำใบ้ที่ใช้)
+      let rawPts = distKm <= 5 ? 1000 : Math.round(1000 * Math.exp(-distKm / 120));
+      const pts = Math.max(0, rawPts - satState.hintStep * 80);
+
+      // วาดหมุดเฉลยสีเขียวและเส้นประเชื่อมระยะห่างบนแผนที่ปักหมุด
+      L.circleMarker([loc.lat, loc.lng], {
+        radius: 10, fillColor: '#16A34A', color: '#FFFFFF', weight: 3, fillOpacity: 1
+      }).addTo(satGuessLayer).bindTooltip(loc.name, { permanent: true, direction: 'top', className: 'atlas-tooltip' });
+
+      L.polyline([[u.lat, u.lng], [loc.lat, loc.lng]], {
+        color: '#C84B31', weight: 2.5, dashArray: '6, 6'
+      }).addTo(satGuessLayer);
+
+      satGuessMap.fitBounds([[u.lat, u.lng], [loc.lat, loc.lng]], { padding: [50, 50], maxZoom: 9 });
+
+      if (pts >= 600) playSound('correct');
+      else playSound('wrong');
+
+      satState.score += pts;
+      satState.history.push({ loc, pts, distKm, userLatLng: u });
+      showSatRoundResult(loc, pts >= 600, pts, distKm);
+    }
+
+    function showSatRoundResult(loc, isGood, pts, distKm) {
+      document.getElementById('sat-score-text').textContent = `คะแนน: ${satState.score.toLocaleString()}`;
+
+      const badge = document.getElementById('sat-res-badge');
+      if (distKm !== null) {
+        badge.textContent = distKm <= 25 ? '🎯 แม่นยำสุดยอด!' : (distKm <= 100 ? '👍 ใกล้เคียงมาก!' : '📍 เฉลยตำแหน่งจริง');
+        badge.className = distKm <= 100
+          ? 'inline-block px-2.5 py-0.5 rounded-full text-xs font-heading font-bold mb-1 bg-emerald-100 text-emerald-800'
+          : 'inline-block px-2.5 py-0.5 rounded-full text-xs font-heading font-bold mb-1 bg-amber-100 text-amber-900';
+      } else {
+        badge.textContent = isGood ? '✅ ตอบถูกต้อง!' : '❌ ยังไม่ถูกต้อง';
+        badge.className = isGood
+          ? 'inline-block px-2.5 py-0.5 rounded-full text-xs font-heading font-bold mb-1 bg-emerald-100 text-emerald-800'
+          : 'inline-block px-2.5 py-0.5 rounded-full text-xs font-heading font-bold mb-1 bg-red-100 text-red-800';
+      }
+
+      document.getElementById('sat-res-name').textContent = loc.name;
+      document.getElementById('sat-res-loc').textContent = `จังหวัด${loc.province} • ภาค${loc.region} (${loc.category})`;
+      document.getElementById('sat-res-pts').textContent = `+${pts.toLocaleString()} คะแนน`;
+      document.getElementById('sat-res-dist').textContent = distKm !== null ? `ห่าง ${distKm.toLocaleString()} กม.` : (satState.hintStep === 0 && isGood ? 'โบนัสไม่ใช้คำใบ้!' : '');
+      document.getElementById('sat-res-fact').textContent = loc.fact;
+
+      // ลิงก์เปิด Google Maps และ Street View 360°
+      document.getElementById('sat-link-gmaps').href = `https://www.google.com/maps/search/?api=1&query=${loc.lat},${loc.lng}`;
+      document.getElementById('sat-link-streetview').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${loc.lat},${loc.lng}`;
+
+      document.getElementById('btn-sat-next').textContent =
+        satState.roundIdx + 1 === satState.rounds.length ? 'ดูสรุปผล 5 สถานที่ 🏆' : 'รอบถัดไป →';
+
+      const card = document.getElementById('sat-result-card');
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function nextSatRound() {
+      if (satState.roundIdx + 1 < satState.rounds.length) {
+        satState.roundIdx++;
+        loadSatRound();
+      } else {
+        finishSatGame();
+      }
+    }
+
+    function finishSatGame() {
+      playSound('finish');
+      const modeId = satState.mode === 'choice' ? 'sat-choice' : 'sat-pin';
+      const maxPossible = satState.mode === 'choice' ? 600 : 5000;
+      const acc = Math.min(100, Math.round((satState.score / maxPossible) * 100));
+
+      // บันทึกสถิติลง localStorage
+      stats.totalGames++;
+      stats.totalScore += satState.score;
+      if (!stats.modes[modeId]) stats.modes[modeId] = { bestScore: 0, bestAcc: 0, bestStreak: 0, plays: 0 };
+      const mStat = stats.modes[modeId];
+      const isNewRecord = satState.score > mStat.bestScore;
+      mStat.plays++;
+      if (satState.score > mStat.bestScore) mStat.bestScore = satState.score;
+      if (acc > mStat.bestAcc) mStat.bestAcc = acc;
+      saveStats();
+
+      document.getElementById('sat-game').classList.add('hidden');
+      document.getElementById('sat-summary').classList.remove('hidden');
+
+      document.getElementById('sat-sum-mode').textContent =
+        satState.mode === 'choice' ? '🛰️ โหมด 4 ตัวเลือก (ระดับประถม/มือใหม่)' : '📍 โหมดปักหมุด GeoGuessr (ระดับมัธยม)';
+      document.getElementById('sat-sum-score').textContent = `${satState.score.toLocaleString()} คะแนน`;
+      document.getElementById('sat-sum-record').classList.toggle('hidden', !isNewRecord);
+
+      // แสดงรายการ 5 สถานที่
+      document.getElementById('sat-sum-list').innerHTML = satState.history.map((h, i) => `
+        <div class="p-3 rounded-xl bg-white border border-atlas-border flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-heading font-bold text-xs sm:text-sm text-atlas-navy truncate">${i + 1}. ${h.loc.name}</div>
+            <div class="text-[11px] text-slate-500">จ.${h.loc.province} ${h.distKm !== null ? `• ห่าง ${h.distKm.toLocaleString()} กม.` : ''}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-heading font-bold text-xs sm:text-sm text-atlas-teal">+${h.pts}</span>
+            <a href="https://www.google.com/maps/search/?api=1&query=${h.loc.lat},${h.loc.lng}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-heading hover:bg-blue-100">Maps ↗</a>
+          </div>
+        </div>
+      `).join('');
+
+      // วาดแผนที่รวมหมุดทั้ง 5 ข้อ
+      if (!satSummaryMap) {
+        satSummaryMap = L.map('sat-summary-map', { center: [13.2, 101.0], zoom: 5, zoomControl: true });
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; CARTO'
+        }).addTo(satSummaryMap);
+        satSummaryLayer = L.layerGroup().addTo(satSummaryMap);
+      }
+
+      satSummaryLayer.clearLayers();
+      const latlngs = [];
+      satState.history.forEach((h, i) => {
+        latlngs.push([h.loc.lat, h.loc.lng]);
+        L.circleMarker([h.loc.lat, h.loc.lng], {
+          radius: 8, fillColor: '#0F766E', color: '#FFFFFF', weight: 2.5, fillOpacity: 1
+        }).addTo(satSummaryLayer).bindTooltip(`${i + 1}. ${h.loc.name}`, { direction: 'top', className: 'atlas-tooltip' });
+      });
+
+      setTimeout(() => {
+        satSummaryMap.invalidateSize();
+        if (latlngs.length > 0) satSummaryMap.fitBounds(latlngs, { padding: [35, 35], maxZoom: 8 });
+      }, 150);
+    }
+
+    function toggleMobileGuessPanel() {
+      const sidebar = document.getElementById('sat-answer-sidebar');
+      sidebar.scrollIntoView({ behavior: 'smooth' });
+      setTimeout(() => { if (satGuessMap) satGuessMap.invalidateSize(); }, 200);
+    }
+
+    /* =========================================================================
+       11. Toast แจ้งเตือน & เริ่มต้นแอป
+       ========================================================================= */
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      box.innerHTML = `<div class="px-4 py-2 rounded-xl bg-atlas-navy text-atlas-paper text-xs font-heading shadow-xl border border-atlas-gold/40 animate-pop">${msg}</div>`;
+      setTimeout(() => { box.innerHTML = ''; }, 2400);
+    }
+
+    window.addEventListener('DOMContentLoaded', initMap);
+  </script>
+</body>
+</html>
